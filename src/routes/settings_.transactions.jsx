@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, Trash2, ImageUp } from "lucide-react";
 import BackButton from "@/components/demo/BackButton";
@@ -7,36 +7,26 @@ import DemoTransactionList from "@/components/settings/DemoTransactionList";
 import BulkAddTransactions from "@/components/settings/BulkAddTransactions";
 import ConfirmSheet from "@/components/settings/ConfirmSheet";
 import { Switch } from "@/components/ui/switch";
-import { useDemo, findContact } from "@/lib/demo/store";
+import { useDemo } from "@/lib/demo/store";
 import { useCustomize } from "@/lib/demo/customize";
 import { demoToast } from "@/lib/demo/toast";
+import { dateTimeLabel, inr } from "@/lib/demo/format";
 
 export const Route = createFileRoute("/settings_/transactions")({
   head: () => ({ meta: [{ title: "Pay – transactions" }] }),
   component: DemoTransactionsPage,
 });
 
-function formatTransactionDate(value) {
-  if (!value) return "Date not set";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return String(value);
-  return date.toLocaleString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
+const MAX_IMAGE_SIZE = 2 * 1024 * 1024;
 
 function DemoTransactionsPage() {
   const {
     transactions,
     contacts,
+    updateTransaction,
     deleteTransaction,
     deleteTransactions,
     deleteCustomTransactions,
-    updateTransaction,
   } = useDemo();
   const { layout, setLayout } = useCustomize();
 
@@ -44,7 +34,9 @@ function DemoTransactionsPage() {
   const [editing, setEditing] = useState(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
-  const [imageBusyId, setImageBusyId] = useState(null);
+  const [imagesOpen, setImagesOpen] = useState(true);
+  const [uploadingId, setUploadingId] = useState(null);
+  const imageInputs = useRef({});
 
   const sorted = useMemo(
     () => [...transactions].sort((a, b) => String(b.dateISO).localeCompare(String(a.dateISO))),
@@ -60,50 +52,69 @@ function DemoTransactionsPage() {
     });
   };
 
-  const handleReceiptImage = (transactionId, event) => {
+  const uploadReceiptImage = (transaction, event) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
 
     const isSvg = file.type === "image/svg+xml" || file.name.toLowerCase().endsWith(".svg");
     const isRaster = ["image/png", "image/jpeg", "image/webp"].includes(file.type);
-
     if (!isSvg && !isRaster) {
-      demoToast("Choose a PNG, JPG, WEBP or SVG image");
+      demoToast("Choose PNG, JPG, WEBP or SVG");
+      return;
+    }
+    if (file.size > MAX_IMAGE_SIZE) {
+      demoToast("Image must be smaller than 2 MB");
       return;
     }
 
-    // Keep the file limit modest because the demo store persists data in localStorage.
-    if (file.size > 1.5 * 1024 * 1024) {
-      demoToast("Choose an image smaller than 1.5 MB");
-      return;
-    }
-
-    setImageBusyId(transactionId);
+    setUploadingId(transaction.id);
     const reader = new FileReader();
 
     reader.onload = () => {
       try {
-        if (typeof reader.result !== "string") throw new Error("Invalid image");
-        updateTransaction(transactionId, { receiptImage: reader.result });
-        demoToast("Demo image assigned to this transaction");
-      } catch {
-        demoToast("Could not save image. Try a smaller file.");
+        let data = reader.result;
+        if (typeof data !== "string") throw new Error("Invalid image file");
+
+        if (isSvg) {
+          const doc = new DOMParser().parseFromString(data, "image/svg+xml");
+          if (doc.querySelector("parsererror") || doc.documentElement.tagName.toLowerCase() !== "svg") {
+            throw new Error("Invalid SVG file");
+          }
+          doc.querySelectorAll("script, foreignObject, iframe, object, embed").forEach((node) => node.remove());
+          doc.querySelectorAll("*").forEach((node) => {
+            [...node.attributes].forEach((attr) => {
+              const name = attr.name.toLowerCase();
+              const value = attr.value.trim();
+              if (name.startsWith("on") || ((name === "href" || name.endsWith(":href")) && !value.startsWith("#") && !value.startsWith("data:image/"))) {
+                node.removeAttribute(attr.name);
+              }
+            });
+          });
+          const cleanSvg = new XMLSerializer().serializeToString(doc.documentElement);
+          data = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(cleanSvg)}`;
+        }
+
+        updateTransaction(transaction.id, { receiptImage: data });
+        demoToast("Demo image saved for this transaction");
+      } catch (error) {
+        demoToast(error.message || "Could not save image");
       } finally {
-        setImageBusyId(null);
+        setUploadingId(null);
       }
     };
 
     reader.onerror = () => {
-      setImageBusyId(null);
-      demoToast("Could not read the selected image");
+      setUploadingId(null);
+      demoToast("Could not read image");
     };
 
-    reader.readAsDataURL(file);
+    if (isSvg) reader.readAsText(file);
+    else reader.readAsDataURL(file);
   };
 
-  const removeReceiptImage = (transactionId) => {
-    updateTransaction(transactionId, { receiptImage: null });
+  const removeReceiptImage = (transaction) => {
+    updateTransaction(transaction.id, { receiptImage: null });
     demoToast("Assigned demo image removed");
   };
 
@@ -113,9 +124,8 @@ function DemoTransactionsPage() {
         <BackButton fallback="/settings" />
         <h1 className="text-[24px] leading-tight text-[#1F1F1F]">Transactions</h1>
       </div>
-
       <p className="mt-1 px-4 text-[14px] leading-snug text-[#5F6368]">
-        Add simulated transactions and manage a separate clearly identified demo image for each entry.
+        Manage simulated transactions, edit their dates and times, and assign a separate demo image to each entry.
       </p>
 
       <div className="px-4">
@@ -154,102 +164,15 @@ function DemoTransactionsPage() {
           />
         </div>
 
-        <section className="mt-7" aria-labelledby="individual-demo-images-heading">
-          <div className="mb-2">
-            <h2 id="individual-demo-images-heading" className="text-[13px] font-semibold uppercase tracking-wide text-[#5F6368]">
-              Individual transaction images
-            </h2>
-            <p className="mt-1 text-[12px] leading-relaxed text-[#5F6368]">
-              Assign a different demo image to each transaction. Two entries with the same amount remain separate.
-            </p>
-          </div>
-
-          <div className="space-y-3">
-            {sorted.map((transaction) => {
-              const contact = findContact(contacts, transaction.contactId);
-              const assignedImage = transaction.receiptImage;
-              const isBusy = imageBusyId === transaction.id;
-
-              return (
-                <article key={transaction.id} className="rounded-xl border border-[#DADCE0] bg-white p-3">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[14px] font-semibold text-[#202124]">
-                        {contact?.name || transaction.name || "Demo contact"}
-                      </p>
-                      <p className="mt-1 text-[14px] text-[#202124]">
-                        ₹{Number(transaction.amount || 0).toLocaleString("en-IN")} · {transaction.direction === "in" ? "Received" : "Paid"}
-                      </p>
-                      <p className="mt-1 break-all text-[11px] text-[#6B7280]">
-                        {formatTransactionDate(transaction.dateISO)} · ID: {transaction.id}
-                      </p>
-                    </div>
-                    <span className="shrink-0 rounded-md border border-[#B3261E] bg-[#FCE8E6] px-2 py-1 text-[10px] font-bold tracking-wider text-[#B3261E]">
-                      DEMO
-                    </span>
-                  </div>
-
-                  {assignedImage ? (
-                    <div className="relative mt-3 overflow-hidden rounded-lg border border-[#E5E7EB] bg-[#F8FAFC]">
-                      <img src={assignedImage} alt="Assigned demo image preview" className="max-h-44 w-full object-contain" />
-                      <span className="absolute right-2 top-2 rounded bg-white/95 px-2 py-1 text-[10px] font-bold tracking-wider text-[#B3261E]">
-                        DEMO
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="mt-3 rounded-lg bg-[#F8FAFC] px-3 py-4 text-center text-[12px] text-[#6B7280]">
-                      No individual image assigned. The default demo receipt design will be used.
-                    </div>
-                  )}
-
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <label className={`press inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#E8F0FE] px-3 text-[13px] font-semibold text-[#0B57D0] ${isBusy ? "pointer-events-none opacity-50" : ""}`}>
-                      <ImageUp size={16} />
-                      {isBusy ? "Uploading..." : assignedImage ? "Replace image / SVG" : "Add image / SVG"}
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
-                        onChange={(event) => handleReceiptImage(transaction.id, event)}
-                        disabled={isBusy}
-                        className="hidden"
-                      />
-                    </label>
-
-                    {assignedImage ? (
-                      <button
-                        type="button"
-                        onClick={() => removeReceiptImage(transaction.id)}
-                        className="press inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#DADCE0] px-3 text-[13px] font-medium text-[#B3261E]"
-                      >
-                        <Trash2 size={15} /> Remove
-                      </button>
-                    ) : null}
-                  </div>
-                  <p className="mt-2 text-[11px] leading-relaxed text-[#6B7280]">
-                    Saved only for this transaction. PNG, JPG, WEBP or SVG · maximum 1.5 MB. The receipt must retain its DEMO identification.
-                  </p>
-                </article>
-              );
-            })}
-
-            {!sorted.length ? (
-              <p className="rounded-xl border border-dashed border-[#DADCE0] px-4 py-6 text-center text-[13px] text-[#6B7280]">
-                No transactions available. Add a transaction first.
-              </p>
-            ) : null}
-          </div>
-        </section>
-
-        <div className="mt-7 flex items-center justify-between">
-          <h2 className="text-[13px] font-medium uppercase tracking-wide text-[#5F6368]">
-            All transactions
-          </h2>
-          {selected.size ? (
+        <div className="mt-6 flex items-center justify-between">
+          <h2 className="text-[13px] font-medium uppercase tracking-wide text-[#5F6368]">All transactions</h2>
+          {selected.size > 0 ? (
             <button
               type="button"
               onClick={() => {
                 deleteTransactions([...selected]);
                 setSelected(new Set());
+                demoToast("Selected demo transactions deleted");
               }}
               className="press text-[13px] font-medium text-[#C5221F]"
             >
@@ -269,9 +192,91 @@ function DemoTransactionsPage() {
           }}
           onDelete={(transaction) => {
             deleteTransaction(transaction.id);
-            demoToast("Transaction deleted");
+            setSelected((prev) => {
+              const next = new Set(prev);
+              next.delete(transaction.id);
+              return next;
+            });
+            demoToast("Demo transaction deleted");
           }}
         />
+
+        {/* Per-transaction demo image settings stay in Settings, not on the receipt. */}
+        <section className="mt-7 overflow-hidden rounded-[16px] border border-[#DADCE0]">
+          <button
+            type="button"
+            onClick={() => setImagesOpen((value) => !value)}
+            aria-expanded={imagesOpen}
+            className="flex min-h-[58px] w-full items-center justify-between bg-[#F8F9FA] px-4 text-left"
+          >
+            <span>
+              <span className="block text-[15px] font-semibold text-[#202124]">Individual transaction images</span>
+              <span className="mt-0.5 block text-[12px] text-[#5F6368]">Assign a different demo image or SVG to each entry</span>
+            </span>
+            <span className="text-xl text-[#5F6368]">{imagesOpen ? "−" : "+"}</span>
+          </button>
+
+          {imagesOpen ? (
+            <div className="divide-y divide-[#F1F3F4]">
+              {sorted.map((transaction) => {
+                const contact = contacts.find((item) => item.id === transaction.contactId);
+                const hasImage = Boolean(transaction.receiptImage);
+                return (
+                  <div key={transaction.id} className="p-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-[14px] font-semibold text-[#202124]">{contact?.name || "Unknown contact"}</p>
+                        <p className="mt-1 text-[13px] text-[#5F6368]">
+                          {transaction.direction === "in" ? "+ " : ""}{inr(transaction.amount)} · {dateTimeLabel(transaction.dateISO)}
+                        </p>
+                        <p className="mt-1 break-all text-[11px] text-[#80868B]">ID: {transaction.id}</p>
+                      </div>
+                      <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${hasImage ? "bg-[#E6F4EA] text-[#137333]" : "bg-[#F1F3F4] text-[#5F6368]"}`}>
+                        {hasImage ? "Image assigned" : "No image"}
+                      </span>
+                    </div>
+
+                    <input
+                      ref={(node) => { imageInputs.current[transaction.id] = node; }}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
+                      className="hidden"
+                      onChange={(event) => uploadReceiptImage(transaction, event)}
+                    />
+
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={uploadingId === transaction.id}
+                        onClick={() => imageInputs.current[transaction.id]?.click()}
+                        className="press flex h-10 flex-1 items-center justify-center gap-2 rounded-[10px] bg-[#E8F0FE] px-3 text-[13px] font-semibold text-[#0B57D0] disabled:opacity-50"
+                      >
+                        <ImageUp size={16} />
+                        {uploadingId === transaction.id ? "Uploading..." : hasImage ? "Replace image / SVG" : "Add image / SVG"}
+                      </button>
+                      {hasImage ? (
+                        <button
+                          type="button"
+                          onClick={() => removeReceiptImage(transaction)}
+                          className="press flex h-10 items-center justify-center gap-1 rounded-[10px] border border-[#DADCE0] px-3 text-[12px] font-medium text-[#B3261E]"
+                        >
+                          <Trash2 size={15} /> Remove image
+                        </button>
+                      ) : null}
+                    </div>
+                    {hasImage ? (
+                      <div className="mt-3 flex items-center gap-3 rounded-lg bg-[#F8F9FA] p-2">
+                        <img src={transaction.receiptImage} alt="Assigned demo image preview" className="h-16 w-16 rounded-md border border-[#DADCE0] bg-white object-contain" />
+                        <p className="text-[11px] leading-relaxed text-[#5F6368]">Saved only for this transaction. The receipt keeps its DEMO identification.</p>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+              {!sorted.length ? <p className="p-4 text-[13px] text-[#5F6368]">Add a demo transaction first.</p> : null}
+            </div>
+          ) : null}
+        </section>
 
         <button
           type="button"
@@ -285,20 +290,18 @@ function DemoTransactionsPage() {
       <ConfirmSheet
         open={confirmClear}
         title="Delete all generated transactions?"
-        body="Only the transactions you added yourself are removed. The seed payments stay."
+        body="Only transactions you added yourself are removed. The original sample entries stay."
         confirmLabel="Delete"
         onClose={() => setConfirmClear(false)}
         onConfirm={() => {
           deleteCustomTransactions();
           setConfirmClear(false);
           setSelected(new Set());
-          demoToast("Custom transactions deleted");
+          demoToast("Custom demo transactions deleted");
         }}
       />
 
-      <p className="mt-8 px-4 text-center text-[12px] font-medium text-[#5F6368]">
-        Demo environment — no real money
-      </p>
+      <p className="mt-8 px-4 text-center text-[12px] font-medium text-[#5F6368]">Demo transactions — no real money</p>
     </div>
   );
 }
