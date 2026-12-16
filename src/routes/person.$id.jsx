@@ -89,7 +89,26 @@ function PersonPage() {
         style={{ borderBottomLeftRadius: chat.appBarRadius, borderBottomRightRadius: chat.appBarRadius }}
       >
         <BackButton />
-        <Avatar contact={contact} size={56} letterSize={24} className="border border-[#DADCE0]" />
+        <Avatar
+  contact={contact}
+  size={chat.headerAvatar ?? 44}
+  letterSize={Math.round((chat.headerAvatar ?? 44) * 0.43)}
+  className="shrink-0 border border-[#DADCE0]"
+/>
+
+        <p
+  className="truncate leading-tight text-[#1F1F1F]"
+  style={{ fontSize: chat.headerNameSize ?? 18 }}
+>
+  {contact.name}
+</p>
+
+        <p
+  className="truncate text-[#5F6368]"
+  style={{ fontSize: chat.headerPhoneSize ?? 13 }}
+>
+  {contact.phone}
+</p>
         <div className="min-w-0 flex-1 pl-1">
           <p className="truncate text-[22px] leading-tight text-[#1F1F1F]">{contact.name}</p>
           <p className="truncate text-[16px] text-[#5F6368]">{contact.phone}</p>
