@@ -35,7 +35,7 @@ export default function ReceiptActions({ transaction, contact }) {
   return (
     <>
       <div className="fixed bottom-0 left-1/2 z-40 w-full max-w-[430px] -translate-x-1/2 rounded-t-[16px] border-t border-[#E0E3E7] bg-white pb-[calc(10px+env(safe-area-inset-bottom))] pt-2.5 shadow-[0_-6px_18px_rgba(0,0,0,0.10)]">
-        <div className="no-scrollbar flex snap-x gap-2 overflow-x-auto px-4">
+        <div className="grid grid-cols-3 gap-2 px-2">
           <button
             type="button"
             onClick={() => demoToast()}
