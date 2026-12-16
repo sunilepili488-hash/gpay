@@ -2,7 +2,13 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import html2canvas from "html2canvas";
-import { Download, MoreVertical, ImageUp, Trash2 } from "lucide-react";
+import {
+  Download,
+  MoreVertical,
+  ImagePlus,
+  Trash2,
+} from "lucide-react";
+
 import BackButton from "@/components/demo/BackButton";
 import ReceiptActions from "@/components/receipt/ReceiptActions";
 import ReceiptHeader from "@/components/receipt/ReceiptHeader";
@@ -11,31 +17,84 @@ import { useDemo, findContact } from "@/lib/demo/store";
 import { useCustomize } from "@/lib/demo/customize";
 import { demoToast } from "@/lib/demo/toast";
 
+const STORAGE_KEY = "demo-transaction-receipt-images-v1";
+const MAX_IMAGE_SIZE = 2 * 1024 * 1024;
+
 export const Route = createFileRoute("/receipt/$id")({
-  head: () => ({ meta: [{ title: "Demo Receipt" }] }),
+  head: () => ({ meta: [{ title: "Pay – Demo Receipt" }] }),
   component: ReceiptPage,
 });
+
+function readSavedImages() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function sanitizeSvg(svgText) {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(svgText, "image/svg+xml");
+
+  if (doc.querySelector("parsererror")) {
+    throw new Error("Invalid SVG file.");
+  }
+
+  const root = doc.documentElement;
+
+  if (root.tagName.toLowerCase() !== "svg") {
+    throw new Error("Invalid SVG file.");
+  }
+
+  doc.querySelectorAll(
+    "script, foreignObject, iframe, object, embed"
+  ).forEach((node) => node.remove());
+
+  doc.querySelectorAll("*").forEach((node) => {
+    [...node.attributes].forEach((attribute) => {
+      const name = attribute.name.toLowerCase();
+      const value = attribute.value.trim().toLowerCase();
+
+      if (
+        name.startsWith("on") ||
+        ((name === "href" || name.endsWith(":href")) &&
+          !value.startsWith("#") &&
+          !value.startsWith("data:image/"))
+      ) {
+        node.removeAttribute(attribute.name);
+      }
+    });
+  });
+
+  return new XMLSerializer().serializeToString(root);
+}
 
 function ReceiptPage() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
 
-  const {
-    transactions,
-    contacts,
-    hydrated,
-    updateTransaction,
-  } = useDemo();
-
+  const { transactions, contacts, hydrated } = useDemo();
   const { layout } = useCustomize();
   const receipt = layout.receipt;
 
   const [expanded, setExpanded] = useState(true);
   const [scrolled, setScrolled] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const [transactionImages, setTransactionImages] = useState(readSavedImages);
 
   const captureRef = useRef(null);
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(transactionImages)
+      );
+    } catch {
+      demoToast("Storage full. Try a smaller image.");
+    }
+  }, [transactionImages]);
 
   useEffect(() => {
     let frame = 0;
@@ -61,14 +120,111 @@ function ReceiptPage() {
 
   const transaction = transactions.find((t) => t.id === id);
 
+  const assignedImage = transactionImages[id] || null;
+
+  const contact = transaction
+    ? findContact(contacts, transaction.contactId)
+    : null;
+
+  const receiptImage = assignedImage || receipt.image;
+
+  const uploadTransactionImage = async (event) => {
+    const file = event.target.files?.[0];
+
+    event.target.value = "";
+
+    if (!file) return;
+
+    const isSvg =
+      file.type === "image/svg+xml" ||
+      file.name.toLowerCase().endsWith(".svg");
+
+    const allowedTypes = [
+      "image/png",
+      "image/jpeg",
+      "image/webp",
+    ];
+
+    if (!isSvg && !allowedTypes.includes(file.type)) {
+      demoToast("Choose PNG, JPG, WEBP or SVG.");
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_SIZE) {
+      demoToast("Image must be smaller than 2 MB.");
+      return;
+    }
+
+    try {
+      let dataUrl;
+
+      if (isSvg) {
+        const svgText = await file.text();
+        const safeSvg = sanitizeSvg(svgText);
+
+        dataUrl =
+          "data:image/svg+xml;charset=utf-8," +
+          encodeURIComponent(safeSvg);
+      } else {
+        dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error("Image read failed"));
+
+          reader.readAsDataURL(file);
+        });
+      }
+
+      setTransactionImages((previous) => ({
+        ...previous,
+        [id]: dataUrl,
+      }));
+
+      demoToast("Demo receipt image saved.");
+    } catch (error) {
+      demoToast(error.message || "Could not upload image.");
+    }
+  };
+
+  const removeTransactionImage = () => {
+    setTransactionImages((previous) => {
+      const updated = { ...previous };
+      delete updated[id];
+      return updated;
+    });
+
+    demoToast("Custom image removed.");
+  };
+
+  const download = async () => {
+    try {
+      if (!captureRef.current) return;
+
+      const canvas = await html2canvas(captureRef.current, {
+        backgroundColor: "#ffffff",
+        scale: 2,
+        useCORS: true,
+      });
+
+      const link = document.createElement("a");
+      link.download = `demo-receipt-${transaction.id}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    } catch {
+      demoToast("Could not export this demo receipt.");
+    }
+  };
+
   if (!hydrated) {
     return (
       <div className="min-h-[100dvh] bg-white">
         <div className="px-2 pt-2">
           <BackButton fallback="/transactions" />
         </div>
+
         <p className="mt-16 text-center text-[15px] text-[#5F6368]">
-          Loading receipt...
+          Loading receipt…
         </p>
       </div>
     );
@@ -83,7 +239,7 @@ function ReceiptPage() {
 
         <div className="mt-16 flex flex-col items-center px-8 text-center">
           <p className="text-[18px] text-[#1F1F1F]">
-            This receipt is no longer available
+            This demo receipt is no longer available
           </p>
 
           <button
@@ -98,107 +254,10 @@ function ReceiptPage() {
     );
   }
 
-  const contact = findContact(contacts, transaction.contactId);
-
-  // Priority: image assigned to this exact transaction.
-  const receiptImage =
-    transaction.receiptImage ||
-    contact.receiptImage ||
-    receipt.image;
-
-  const handleImageUpload = (event) => {
-    const file = event.target.files?.[0];
-
-    // Allow selecting the same file again later.
-    event.target.value = "";
-
-    if (!file) return;
-
-    const isSvg =
-      file.type === "image/svg+xml" ||
-      file.name.toLowerCase().endsWith(".svg");
-
-    const isRaster = [
-      "image/png",
-      "image/jpeg",
-      "image/webp",
-    ].includes(file.type);
-
-    if (!isSvg && !isRaster) {
-      demoToast("Choose PNG, JPG, WEBP or SVG");
-      return;
-    }
-
-    // Limit image size to 2 MB to protect local storage.
-    if (file.size > 2 * 1024 * 1024) {
-      demoToast("Image must be smaller than 2 MB");
-      return;
-    }
-
-    setUploading(true);
-
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      const dataUrl = reader.result;
-
-      if (typeof dataUrl !== "string") {
-        demoToast("Could not read image");
-        setUploading(false);
-        return;
-      }
-
-      try {
-        // Save against this transaction ID only.
-        updateTransaction(id, {
-          receiptImage: dataUrl,
-        });
-
-        demoToast("Image saved for this transaction");
-      } catch {
-        demoToast("Could not save image");
-      }
-
-      setUploading(false);
-    };
-
-    reader.onerror = () => {
-      demoToast("Could not read image");
-      setUploading(false);
-    };
-
-    reader.readAsDataURL(file);
-  };
-
-  const removeTransactionImage = () => {
-    updateTransaction(id, {
-      receiptImage: null,
-    });
-
-    demoToast("Transaction image removed");
-  };
-
-  const download = async () => {
-    try {
-      const canvas = await html2canvas(captureRef.current, {
-        backgroundColor: "#ffffff",
-        scale: 2,
-        useCORS: true,
-      });
-
-      const link = document.createElement("a");
-      link.download = `demo-receipt-${transaction.id}.png`;
-      link.href = canvas.toDataURL("image/png");
-      link.click();
-    } catch {
-      demoToast("Could not export this receipt");
-    }
-  };
-
   return (
     <div
       className="min-h-[100dvh] bg-white"
-      style={{ paddingBottom: receipt.actionHeight + 72 }}
+      style={{ paddingBottom: receipt.actionHeight + 90 }}
     >
       {/* Fixed header */}
       <div className="fixed inset-x-0 top-0 z-[100] mx-auto w-full max-w-[430px]">
@@ -206,7 +265,7 @@ function ReceiptPage() {
           className={`flex h-14 w-full items-center justify-between px-3 transition-[background-color,box-shadow] duration-200 ${
             scrolled
               ? "bg-[#EEF1F6] shadow-[0_1px_4px_rgba(0,0,0,0.08)]"
-              : "bg-white shadow-none"
+              : "bg-white"
           }`}
         >
           <BackButton fallback="/transactions" />
@@ -235,19 +294,60 @@ function ReceiptPage() {
 
       <div className="h-14" aria-hidden="true" />
 
-      {/* Receipt */}
-      <div ref={captureRef} className="bg-white px-4 pb-6 pt-2">
-        {/* Always visible DEMO identification */}
-        <div className="mb-3 flex justify-center">
-          <span className="rounded-md border border-[#B3261E] bg-[#FCE8E6] px-3 py-1 text-[12px] font-bold tracking-[0.18em] text-[#B3261E]">
-            DEMO
-          </span>
+      {/* Per-transaction image settings */}
+      <div className="mx-4 mb-4 rounded-xl border border-[#DADCE0] bg-[#F8F9FA] p-3">
+        <p className="text-sm font-semibold text-[#202124]">
+          This transaction's demo receipt image
+        </p>
+
+        <p className="mt-1 text-xs text-[#5F6368]">
+          Transaction ID: {transaction.id}
+        </p>
+
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="press flex h-10 items-center gap-2 rounded-lg bg-[#0B57D0] px-4 text-sm font-medium text-white"
+          >
+            <ImagePlus size={17} />
+            {assignedImage ? "Change image / SVG" : "Upload image / SVG"}
+          </button>
+
+          {assignedImage && (
+            <button
+              type="button"
+              onClick={removeTransactionImage}
+              className="press flex h-10 items-center gap-2 rounded-lg border border-[#DADCE0] bg-white px-3 text-sm text-[#B3261E]"
+            >
+              <Trash2 size={16} />
+              Remove
+            </button>
+          )}
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
+            onChange={uploadTransactionImage}
+            className="hidden"
+          />
         </div>
 
+        <p className="mt-2 text-xs text-[#5F6368]">
+          PNG, JPG, WEBP or SVG · Maximum 2 MB · Saved separately for this demo transaction.
+        </p>
+      </div>
+
+      {/* Receipt content and download capture */}
+      <div
+        ref={captureRef}
+        className="relative bg-white px-4 pb-6 pt-2"
+      >
         {receiptImage ? (
           <img
             src={receiptImage}
-            alt="Demo receipt design"
+            alt="Custom demo receipt design"
             className="mx-auto block h-auto w-full object-contain"
           />
         ) : (
@@ -265,61 +365,18 @@ function ReceiptPage() {
               expanded={expanded}
               onToggle={() => setExpanded((value) => !value)}
             />
-
-            <p className="mt-6 text-center text-[13px] font-medium text-[#5F6368]">
-              No real payment was made
-            </p>
           </>
         )}
-      </div>
 
-      {/* Individual transaction image controls */}
-      <div className="mx-4 mb-5 rounded-xl border border-[#DADCE0] bg-white p-4">
-        <p className="text-[14px] font-semibold text-[#202124]">
-          This transaction's demo image
-        </p>
+        {/* Always visible demo identification */}
+        <div className="mt-4 flex justify-center">
+          <span className="rounded-md border-2 border-[#B3261E] px-4 py-1 text-sm font-bold tracking-[2px] text-[#B3261E]">
+            DEMO
+          </span>
+        </div>
 
-        <p className="mt-1 text-[12px] text-[#5F6368]">
-          Transaction ID: {transaction.id}
-        </p>
-
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
-          onChange={handleImageUpload}
-          className="hidden"
-        />
-
-        <button
-          type="button"
-          disabled={uploading}
-          onClick={() => fileInputRef.current?.click()}
-          className="press mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#E8F0FE] px-4 text-[14px] font-semibold text-[#0B57D0] disabled:opacity-50"
-        >
-          <ImageUp size={18} />
-          {uploading
-            ? "Uploading..."
-            : transaction.receiptImage
-              ? "Replace this transaction's image"
-              : "Upload image or SVG"}
-        </button>
-
-        {transaction.receiptImage && (
-          <button
-            type="button"
-            onClick={removeTransactionImage}
-            className="press mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-[#DADCE0] text-[13px] font-medium text-[#B3261E]"
-          >
-            <Trash2 size={16} />
-            Remove assigned image
-          </button>
-        )}
-
-        <p className="mt-3 text-[11px] leading-relaxed text-[#5F6368]">
-          This image is saved separately for this demo transaction.
-          The DEMO label remains visible on the receipt.
-          Maximum upload size: 2 MB.
+        <p className="mt-2 text-center text-xs text-[#5F6368]">
+          Sample transaction · No real payment was made
         </p>
       </div>
 
