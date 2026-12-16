@@ -10,7 +10,6 @@ import ReceiptDetails from "@/components/receipt/ReceiptDetails";
 import { useDemo, findContact } from "@/lib/demo/store";
 import { useCustomize } from "@/lib/demo/customize";
 import { demoToast } from "@/lib/demo/toast";
-import { getPriceReceiptAsset } from "@/lib/demo/priceReceiptAssets";
 
 export const Route = createFileRoute("/receipt/$id")({
   head: () => ({ meta: [{ title: "Pay – Receipt" }] }),
@@ -94,3 +93,103 @@ function ReceiptPage() {
   }
 
   const contact = findContact(contacts, transaction.contactId);
+  const receiptImage = contact.receiptImage || receipt.image;
+
+  const download = async () => {
+    try {
+      const canvas = await html2canvas(captureRef.current, {
+        backgroundColor: "#ffffff",
+        scale: 2,
+        useCORS: true,
+      });
+
+      const link = document.createElement("a");
+      link.download = `pay-receipt-${transaction.id}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    } catch {
+      demoToast("Could not export this receipt");
+    }
+  };
+
+  return (
+    <div
+      className="min-h-[100dvh] bg-white"
+      style={{ paddingBottom: receipt.actionHeight + 72 }}
+    >
+      {/* Fixed full-width header */}
+      <div className="fixed inset-x-0 top-0 z-[100] mx-auto w-full max-w-[430px]">
+        <div
+          className={`flex h-14 w-full items-center justify-between px-3 transition-[background-color,box-shadow] duration-200 ${
+            scrolled
+              ? "bg-[#EEF1F6] shadow-[0_1px_4px_rgba(0,0,0,0.08)]"
+              : "bg-white shadow-none"
+          }`}
+        >
+          <BackButton fallback="/transactions" />
+
+          <div className="flex items-center">
+            <button
+              type="button"
+              aria-label="Download receipt"
+              onClick={download}
+              className="press grid h-11 w-11 place-items-center rounded-full"
+            >
+              <Download size={22} className="text-[#1F1F1F]" />
+            </button>
+
+            <button
+              type="button"
+              aria-label="More options"
+              onClick={() => demoToast()}
+              className="press grid h-11 w-11 place-items-center rounded-full"
+            >
+              <MoreVertical size={22} className="text-[#1F1F1F]" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Space for fixed header */}
+      <div className="h-14" aria-hidden="true" />
+
+      {/* Receipt content */}
+      <div ref={captureRef} className="bg-white px-4 pb-6 pt-2">
+        <div className="mb-3 flex justify-center" aria-label="Demo receipt label">
+          <span className="rounded-md border border-[#B3261E] bg-[#FCE8E6] px-3 py-1 text-[12px] font-bold tracking-[0.18em] text-[#B3261E]">
+            DEMO
+          </span>
+        </div>
+        {receiptImage ? (
+          <img
+            src={receiptImage}
+            alt="Custom receipt page"
+            className="mx-auto block h-auto w-full object-contain"
+          />
+        ) : (
+          <>
+            <ReceiptHeader
+              transaction={transaction}
+              contact={contact}
+              receipt={receipt}
+            />
+
+            <ReceiptDetails
+              transaction={transaction}
+              contact={contact}
+              receipt={receipt}
+              expanded={expanded}
+              onToggle={() => setExpanded((value) => !value)}
+            />
+
+            <p className="mt-6 text-center text-[13px] font-medium text-[#5F6368]">
+              No real payment was made
+            </p>
+          </>
+        )}
+      </div>
+
+      <ReceiptActions transaction={transaction} contact={contact} />
+    </div>
+  );
+}
