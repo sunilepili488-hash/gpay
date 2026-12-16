@@ -155,6 +155,11 @@ function ReceiptPage() {
 
       {/* Receipt content */}
       <div ref={captureRef} className="bg-white px-4 pb-6 pt-2">
+        <div className="mb-3 flex justify-center" aria-label="Demo receipt label">
+          <span className="rounded-md border border-[#B3261E] bg-[#FCE8E6] px-3 py-1 text-[12px] font-bold tracking-[0.18em] text-[#B3261E]">
+            DEMO
+          </span>
+        </div>
         {receiptImage ? (
           <img
             src={receiptImage}
