@@ -41,11 +41,19 @@ function PersonPage() {
   const items = useMemo(() => {
     const txs = transactions
       .filter((t) => t.contactId === id)
-      .map((t) => ({ kind: "tx", dateISO: t.dateISO, data: t }));
+      .map((t) => ({
+        kind: "tx",
+        dateISO: t.dateISO,
+        data: t,
+      }));
 
     const msgs = messages
       .filter((m) => m.contactId === id)
-      .map((m) => ({ kind: "msg", dateISO: m.dateISO, data: m }));
+      .map((m) => ({
+        kind: "msg",
+        dateISO: m.dateISO,
+        data: m,
+      }));
 
     return [...txs, ...msgs].sort((a, b) =>
       String(a.dateISO).localeCompare(String(b.dateISO))
@@ -54,7 +62,9 @@ function PersonPage() {
 
   const latestOutgoingId = useMemo(() => {
     const outgoing = items.filter(
-      (item) => item.kind === "tx" && item.data.direction === "out"
+      (item) =>
+        item.kind === "tx" &&
+        item.data.direction === "out"
     );
 
     return outgoing.length
@@ -64,24 +74,32 @@ function PersonPage() {
 
   const scrollToEnd = () => {
     const node = scrollRef.current;
-    if (node) node.scrollTop = node.scrollHeight;
+
+    if (node) {
+      node.scrollTop = node.scrollHeight;
+    }
   };
 
   useEffect(() => {
     scrollToEnd();
   }, [items.length]);
 
-  // Adjust layout when mobile keyboard opens.
+  // Adjust chat height when the mobile keyboard opens.
   useEffect(() => {
     const vv = window.visualViewport;
+
     if (!vv) return undefined;
 
-    const onResize = () => setViewH(Math.round(vv.height));
+    const onResize = () => {
+      setViewH(Math.round(vv.height));
+    };
 
     onResize();
     vv.addEventListener("resize", onResize);
 
-    return () => vv.removeEventListener("resize", onResize);
+    return () => {
+      vv.removeEventListener("resize", onResize);
+    };
   }, []);
 
   const send = () => {
@@ -108,7 +126,7 @@ function PersonPage() {
     }
   };
 
-  // Customizable header dimensions.
+  // Customizable contact header dimensions.
   const avatarSize = chat.headerAvatar ?? 44;
   const nameSize = chat.headerNameSize ?? 18;
   const phoneSize = chat.headerPhoneSize ?? 13;
@@ -121,18 +139,15 @@ function PersonPage() {
         backgroundColor: chat.bg || "#FFFFFF",
       }}
     >
-      {/* Compact Contact Header */}
+      {/* Compact contact header with sharp corners */}
       <header
-        className="flex w-full shrink-0 items-center gap-2 bg-[#F1F4FB] px-3 py-2"
-        style={{
-          borderBottomLeftRadius: chat.appBarRadius,
-          borderBottomRightRadius: chat.appBarRadius,
-        }}
+        className="flex w-full shrink-0 items-center gap-2 rounded-none bg-[#F1F4FB] px-3 py-2"
+        style={{ borderRadius: 0 }}
       >
-        {/* Back Arrow */}
+        {/* Back arrow */}
         <BackButton />
 
-        {/* Contact Avatar */}
+        {/* Circular contact avatar */}
         <Avatar
           contact={contact}
           size={avatarSize}
@@ -140,7 +155,7 @@ function PersonPage() {
           className="shrink-0 border border-[#DADCE0]"
         />
 
-        {/* Contact Name and Phone */}
+        {/* Contact name and phone number */}
         <div className="min-w-0 flex-1 pl-1">
           <p
             className="truncate leading-tight text-[#1F1F1F]"
@@ -157,28 +172,34 @@ function PersonPage() {
           </p>
         </div>
 
-        {/* Call Button */}
+        {/* Call button */}
         <button
           type="button"
           aria-label="Call"
           onClick={() => demoToast()}
           className="press grid h-10 w-9 shrink-0 place-items-center rounded-full"
         >
-          <Phone size={21} className="text-[#1F1F1F]" />
+          <Phone
+            size={21}
+            className="text-[#1F1F1F]"
+          />
         </button>
 
-        {/* More Options */}
+        {/* More options */}
         <button
           type="button"
           aria-label="More options"
           onClick={() => demoToast()}
           className="press grid h-10 w-8 shrink-0 place-items-center rounded-full"
         >
-          <MoreVertical size={21} className="text-[#1F1F1F]" />
+          <MoreVertical
+            size={21}
+            className="text-[#1F1F1F]"
+          />
         </button>
       </header>
 
-      {/* Chat Messages */}
+      {/* Chat messages */}
       <div
         ref={scrollRef}
         className="flex-1 overflow-y-auto px-4 pb-6 pt-2"
@@ -250,7 +271,7 @@ function PersonPage() {
         })}
       </div>
 
-      {/* Chat Composer */}
+      {/* Chat composer */}
       <ChatComposer
         draft={draft}
         onDraft={setDraft}
@@ -269,7 +290,7 @@ function PersonPage() {
         }}
       />
 
-      {/* Scratch Card */}
+      {/* Scratch card */}
       <ScratchCard
         open={scratchOpen}
         onClose={() => setScratchOpen(false)}
