@@ -145,6 +145,42 @@ export default function PersonForm({
     }
   };
 
+  // Upload an SVG file directly.
+  const uploadSvgImage = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+
+    if (!file) return;
+
+    if (
+      file.type !== "image/svg+xml" &&
+      !file.name.toLowerCase().endsWith(".svg")
+    ) {
+      setError("Please select a valid SVG file.");
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setError("SVG file must be smaller than 2 MB.");
+      return;
+    }
+
+    try {
+      const svgText = await file.text();
+      const safeSvg = sanitizeSvg(svgText);
+      const dataUrl =
+        "data:image/svg+xml;charset=utf-8," +
+        encodeURIComponent(safeSvg);
+
+      setReceiptImage(dataUrl);
+      setSvgCode("");
+      setSvgEditorOpen(false);
+      setError("");
+    } catch (err) {
+      setError(err.message || "Could not upload SVG image.");
+    }
+  };
+
   // Apply SVG code entered manually.
   const applySvg = () => {
     try {
@@ -312,6 +348,19 @@ export default function PersonForm({
               type="file"
               accept="image/png,image/jpeg,image/webp"
               onChange={uploadReceiptImage}
+              className="hidden"
+            />
+          </label>
+
+          {/* Direct SVG file upload */}
+          <label className="press flex h-9 cursor-pointer items-center gap-2 rounded-full border border-[#C4C7C5] bg-white px-3 text-[12px] text-[#1F1F1F]">
+            <ImageUp size={14} className="text-[#0B57D0]" />
+            SVG Image
+
+            <input
+              type="file"
+              accept=".svg,image/svg+xml"
+              onChange={uploadSvgImage}
               className="hidden"
             />
           </label>
