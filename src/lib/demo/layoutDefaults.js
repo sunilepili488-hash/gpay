@@ -67,7 +67,7 @@ export const DEFAULT_LAYOUT = {
     amountFont: "Roboto",
   },
 
-  // Chat page layout
+  // Chat layout and contact header settings.
   chat: {
     width: 62,
     padding: 20,
@@ -77,7 +77,7 @@ export const DEFAULT_LAYOUT = {
     radius: 28,
     gap: 24,
 
-    // Contact header customization
+    // Contact header customization.
     headerAvatar: 44,
     headerNameSize: 18,
     headerPhoneSize: 13,
@@ -85,7 +85,9 @@ export const DEFAULT_LAYOUT = {
     amountFont: "Roboto",
     textFont: "Roboto",
     bg: "#FFFFFF",
-    appBarRadius: 24,
+
+    // Permanently sharp header corners.
+    appBarRadius: 0,
   },
 
   money: {
@@ -131,7 +133,7 @@ export const DEFAULT_LAYOUT = {
     },
 
     status: {
-      text: "Completed (Demo)",
+      text: "Completed ()",
       size: 16,
       font: "Roboto",
       weight: 400,
@@ -180,7 +182,7 @@ export const ACTION_MAX = 40;
 export const CIRCLE_MIN = 44;
 export const CIRCLE_MAX = 84;
 
-// Chat header customization limits
+// Chat header customization limits.
 export const CHAT_AVATAR_MIN = 28;
 export const CHAT_AVATAR_MAX = 64;
 
@@ -208,9 +210,10 @@ function deepMerge(base, saved) {
 
     if (saved && typeof saved === "object") {
       Object.keys(saved).forEach((key) => {
-        out[key] = key in base
-          ? deepMerge(base[key], saved[key])
-          : saved[key];
+        out[key] =
+          key in base
+            ? deepMerge(base[key], saved[key])
+            : saved[key];
       });
     }
 
@@ -220,7 +223,7 @@ function deepMerge(base, saved) {
   return saved === undefined ? base : saved;
 }
 
-// Merges saved settings over defaults so new settings always exist.
+// Merges saved layout over defaults so new settings always exist.
 export function mergeLayout(saved) {
   const source =
     saved && typeof saved === "object" ? saved : {};
@@ -241,7 +244,9 @@ export function mergeLayout(saved) {
   const phrases =
     Array.isArray(source.searchPhrases) && source.searchPhrases.length
       ? source.searchPhrases
-          .filter((p) => typeof p === "string" && p.trim())
+          .filter(
+            (p) => typeof p === "string" && p.trim()
+          )
           .slice(0, 5)
       : DEFAULT_LAYOUT.searchPhrases;
 
@@ -256,7 +261,7 @@ export function mergeLayout(saved) {
         }))
     : [];
 
-  // Ensure chat header settings remain within allowed ranges.
+  // Keep chat header dimensions within allowed limits.
   const chat = {
     ...merged.chat,
 
@@ -277,17 +282,23 @@ export function mergeLayout(saved) {
       CHAT_PHONE_MIN,
       CHAT_PHONE_MAX
     ),
+
+    // Force sharp corners even if an older setting saved a radius.
+    appBarRadius: 0,
   };
 
   return {
     ...merged,
     chat,
+
     searchPhrases: phrases.length
       ? phrases
       : DEFAULT_LAYOUT.searchPhrases,
+
     banners: banners.length
       ? banners
       : DEFAULT_LAYOUT.banners,
+
     receipt: {
       ...merged.receipt,
       extraRows,
