@@ -1,5 +1,4 @@
 
-// Phone-width app column, centred on a light grey desktop backdrop.
 export default function AppFrame({ children }) {
   return (
     <div
