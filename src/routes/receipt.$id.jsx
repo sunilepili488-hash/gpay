@@ -2,11 +2,13 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import html2canvas from "html2canvas";
-import { Download, MoreVertical, ImageUp, Trash2 } from "lucide-react";
+import { Download, MoreVertical } from "lucide-react";
+
 import BackButton from "@/components/demo/BackButton";
 import ReceiptActions from "@/components/receipt/ReceiptActions";
 import ReceiptHeader from "@/components/receipt/ReceiptHeader";
 import ReceiptDetails from "@/components/receipt/ReceiptDetails";
+
 import { useDemo, findContact } from "@/lib/demo/store";
 import { useCustomize } from "@/lib/demo/customize";
 import { demoToast } from "@/lib/demo/toast";
@@ -24,7 +26,6 @@ function ReceiptPage() {
     transactions,
     contacts,
     hydrated,
-    updateTransaction,
   } = useDemo();
 
   const { layout } = useCustomize();
@@ -32,34 +33,47 @@ function ReceiptPage() {
 
   const [expanded, setExpanded] = useState(true);
   const [scrolled, setScrolled] = useState(false);
-  const [uploading, setUploading] = useState(false);
 
   const captureRef = useRef(null);
-  const fileInputRef = useRef(null);
 
   useEffect(() => {
     let frame = 0;
 
     const measure = () => {
       frame = 0;
-      const node = document.scrollingElement || document.documentElement;
-      setScrolled((node?.scrollTop || window.scrollY || 0) > 8);
+
+      const node =
+        document.scrollingElement || document.documentElement;
+
+      setScrolled(
+        (node?.scrollTop || window.scrollY || 0) > 8
+      );
     };
 
     const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(measure);
+      if (!frame) {
+        frame = requestAnimationFrame(measure);
+      }
     };
 
-    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("scroll", schedule, {
+      passive: true,
+    });
+
     measure();
 
     return () => {
       window.removeEventListener("scroll", schedule);
-      if (frame) cancelAnimationFrame(frame);
+
+      if (frame) {
+        cancelAnimationFrame(frame);
+      }
     };
   }, []);
 
-  const transaction = transactions.find((t) => t.id === id);
+  const transaction = transactions.find(
+    (t) => t.id === id
+  );
 
   if (!hydrated) {
     return (
@@ -67,6 +81,7 @@ function ReceiptPage() {
         <div className="px-2 pt-2">
           <BackButton fallback="/transactions" />
         </div>
+
         <p className="mt-16 text-center text-[15px] text-[#5F6368]">
           Loading receipt...
         </p>
@@ -88,7 +103,9 @@ function ReceiptPage() {
 
           <button
             type="button"
-            onClick={() => navigate({ to: "/transactions" })}
+            onClick={() =>
+              navigate({ to: "/transactions" })
+            }
             className="press mt-6 h-11 rounded-[12px] bg-[#0B57D0] px-6 text-[15px] font-medium text-white"
           >
             Back to transactions
@@ -98,96 +115,37 @@ function ReceiptPage() {
     );
   }
 
-  const contact = findContact(contacts, transaction.contactId);
+  const contact = findContact(
+    contacts,
+    transaction.contactId
+  );
 
-  // Priority: image assigned to this exact transaction.
+  // Each transaction uses its own assigned image first.
   const receiptImage =
     transaction.receiptImage ||
-    contact.receiptImage ||
+    contact?.receiptImage ||
     receipt.image;
-
-  const handleImageUpload = (event) => {
-    const file = event.target.files?.[0];
-
-    // Allow selecting the same file again later.
-    event.target.value = "";
-
-    if (!file) return;
-
-    const isSvg =
-      file.type === "image/svg+xml" ||
-      file.name.toLowerCase().endsWith(".svg");
-
-    const isRaster = [
-      "image/png",
-      "image/jpeg",
-      "image/webp",
-    ].includes(file.type);
-
-    if (!isSvg && !isRaster) {
-      demoToast("Choose PNG, JPG, WEBP or SVG");
-      return;
-    }
-
-    // Limit image size to 2 MB to protect local storage.
-    if (file.size > 2 * 1024 * 1024) {
-      demoToast("Image must be smaller than 2 MB");
-      return;
-    }
-
-    setUploading(true);
-
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      const dataUrl = reader.result;
-
-      if (typeof dataUrl !== "string") {
-        demoToast("Could not read image");
-        setUploading(false);
-        return;
-      }
-
-      try {
-        // Save against this transaction ID only.
-        updateTransaction(id, {
-          receiptImage: dataUrl,
-        });
-
-        demoToast("Image saved for this transaction");
-      } catch {
-        demoToast("Could not save image");
-      }
-
-      setUploading(false);
-    };
-
-    reader.onerror = () => {
-      demoToast("Could not read image");
-      setUploading(false);
-    };
-
-    reader.readAsDataURL(file);
-  };
-
-  const removeTransactionImage = () => {
-    updateTransaction(id, {
-      receiptImage: null,
-    });
-
-    demoToast("Transaction image removed");
-  };
 
   const download = async () => {
     try {
-      const canvas = await html2canvas(captureRef.current, {
-        backgroundColor: "#ffffff",
-        scale: 2,
-        useCORS: true,
-      });
+      if (!captureRef.current) {
+        throw new Error("Receipt not found");
+      }
+
+      const canvas = await html2canvas(
+        captureRef.current,
+        {
+          backgroundColor: "#ffffff",
+          scale: 2,
+          useCORS: true,
+        }
+      );
 
       const link = document.createElement("a");
-      link.download = `demo-receipt-${transaction.id}.png`;
+
+      link.download =
+        `demo-receipt-${transaction.id}.png`;
+
       link.href = canvas.toDataURL("image/png");
       link.click();
     } catch {
@@ -198,7 +156,9 @@ function ReceiptPage() {
   return (
     <div
       className="min-h-[100dvh] bg-white"
-      style={{ paddingBottom: receipt.actionHeight + 72 }}
+      style={{
+        paddingBottom: receipt.actionHeight + 72,
+      }}
     >
       {/* Fixed header */}
       <div className="fixed inset-x-0 top-0 z-[100] mx-auto w-full max-w-[430px]">
@@ -218,7 +178,10 @@ function ReceiptPage() {
               onClick={download}
               className="press grid h-11 w-11 place-items-center rounded-full"
             >
-              <Download size={22} className="text-[#1F1F1F]" />
+              <Download
+                size={22}
+                className="text-[#1F1F1F]"
+              />
             </button>
 
             <button
@@ -227,17 +190,27 @@ function ReceiptPage() {
               onClick={() => demoToast("Demo receipt")}
               className="press grid h-11 w-11 place-items-center rounded-full"
             >
-              <MoreVertical size={22} className="text-[#1F1F1F]" />
+              <MoreVertical
+                size={22}
+                className="text-[#1F1F1F]"
+              />
             </button>
           </div>
         </div>
       </div>
 
-      <div className="h-14" aria-hidden="true" />
+      {/* Space for fixed header */}
+      <div
+        className="h-14"
+        aria-hidden="true"
+      />
 
-      {/* Receipt */}
-      <div ref={captureRef} className="bg-white px-4 pb-6 pt-2">
-        {/* Always visible DEMO identification */}
+      {/* Receipt content */}
+      <div
+        ref={captureRef}
+        className="bg-white px-4 pb-6 pt-2"
+      >
+        {/* Visible DEMO identification */}
         <div className="mb-3 flex justify-center">
           <span className="rounded-md border border-[#B3261E] bg-[#FCE8E6] px-3 py-1 text-[12px] font-bold tracking-[0.18em] text-[#B3261E]">
             DEMO
@@ -263,67 +236,23 @@ function ReceiptPage() {
               contact={contact}
               receipt={receipt}
               expanded={expanded}
-              onToggle={() => setExpanded((value) => !value)}
+              onToggle={() =>
+                setExpanded((value) => !value)
+              }
             />
 
             <p className="mt-6 text-center text-[13px] font-medium text-[#5F6368]">
-              No real payment was made
+              DEMO — No real payment was made
             </p>
           </>
         )}
       </div>
 
-      {/* Individual transaction image controls */}
-      <div className="mx-4 mb-5 rounded-xl border border-[#DADCE0] bg-white p-4">
-        <p className="text-[14px] font-semibold text-[#202124]">
-          This transaction's demo image
-        </p>
-
-        <p className="mt-1 text-[12px] text-[#5F6368]">
-          Transaction ID: {transaction.id}
-        </p>
-
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
-          onChange={handleImageUpload}
-          className="hidden"
-        />
-
-        <button
-          type="button"
-          disabled={uploading}
-          onClick={() => fileInputRef.current?.click()}
-          className="press mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#E8F0FE] px-4 text-[14px] font-semibold text-[#0B57D0] disabled:opacity-50"
-        >
-          <ImageUp size={18} />
-          {uploading
-            ? "Uploading..."
-            : transaction.receiptImage
-              ? "Replace this transaction's image"
-              : "Upload image or SVG"}
-        </button>
-
-        {transaction.receiptImage && (
-          <button
-            type="button"
-            onClick={removeTransactionImage}
-            className="press mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-[#DADCE0] text-[13px] font-medium text-[#B3261E]"
-          >
-            <Trash2 size={16} />
-            Remove assigned image
-          </button>
-        )}
-
-        <p className="mt-3 text-[11px] leading-relaxed text-[#5F6368]">
-          This image is saved separately for this demo transaction.
-          The DEMO label remains visible on the receipt.
-          Maximum upload size: 2 MB.
-        </p>
-      </div>
-
-      <ReceiptActions transaction={transaction} contact={contact} />
+      {/* Existing receipt actions */}
+      <ReceiptActions
+        transaction={transaction}
+        contact={contact}
+      />
     </div>
   );
 }
