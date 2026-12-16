@@ -49,6 +49,34 @@ export default function ChatControls() {
         onChange={(title) => set({ title })}
         onReset={() => set({ title: DEFAULT_LAYOUT.chat.title })}
       />
+
+
+      <SizeControl
+  label="Header avatar size"
+  value={chat.headerAvatar}
+  min={28}
+  max={64}
+  onChange={(headerAvatar) => set({ headerAvatar })}
+  onReset={() => set({ headerAvatar: DEFAULT_LAYOUT.chat.headerAvatar })}
+/>
+
+<SizeControl
+  label="Contact name size"
+  value={chat.headerNameSize}
+  min={12}
+  max={26}
+  onChange={(headerNameSize) => set({ headerNameSize })}
+  onReset={() => set({ headerNameSize: DEFAULT_LAYOUT.chat.headerNameSize })}
+/>
+
+<SizeControl
+  label="Phone number size"
+  value={chat.headerPhoneSize}
+  min={10}
+  max={20}
+  onChange={(headerPhoneSize) => set({ headerPhoneSize })}
+  onReset={() => set({ headerPhoneSize: DEFAULT_LAYOUT.chat.headerPhoneSize })}
+/>
       <SizeControl
         label="Status text size"
         value={chat.status}
