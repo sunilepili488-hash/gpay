@@ -59,6 +59,11 @@ export const DEFAULT_LAYOUT = {
     status: 17,
     radius: 28,
     gap: 24,
+
+    headerAvatar: 44,
+headerNameSize: 18,
+headerPhoneSize: 13,
+    
     amountFont: "Roboto",
     textFont: "Roboto",
     bg: "#FFFFFF",
