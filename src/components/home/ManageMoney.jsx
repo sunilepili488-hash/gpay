@@ -1,19 +1,22 @@
+
 import { useNavigate } from "@tanstack/react-router";
-import { Building2, ChevronRight, History } from "lucide-react";
 import SectionTitle from "@/components/demo/SectionTitle";
+import { demoToast } from "@/lib/demo/toast";
 
 export default function ManageMoney() {
   const navigate = useNavigate();
 
-  const rows = [
+  const actions = [
+    {
+      label: "Check your CIBIL score for free",
+      onClick: () => demoToast("CIBIL score is a demo feature"),
+    },
     {
       label: "See transaction history",
-      icon: History,
       onClick: () => navigate({ to: "/transactions" }),
     },
     {
       label: "Check bank balance",
-      icon: Building2,
       onClick: () => navigate({ to: "/balance/pin" }),
     },
   ];
@@ -22,18 +25,34 @@ export default function ManageMoney() {
     <section className="mt-7 px-4">
       <SectionTitle>Manage your money</SectionTitle>
 
-      <div className="mt-2">
-        {rows.map(({ label, icon: Icon, onClick }) => (
+      <div
+        className="relative mt-2 w-full overflow-hidden"
+        style={{ aspectRatio: "393 / 146" }}
+        aria-label="Manage your money options"
+      >
+        {/* Your original SVG design */}
+        <img
+          src="/manage-money.svg"
+          alt=""
+          aria-hidden="true"
+          draggable="false"
+          className="pointer-events-none absolute inset-0 h-full w-full select-none object-fill"
+        />
+
+        {/* Transparent clickable areas */}
+        {actions.map((action, index) => (
           <button
-            key={label}
+            key={action.label}
             type="button"
-            onClick={onClick}
-            className="press flex h-[72px] w-full items-center gap-4 text-left"
-          >
-            <Icon size={24} strokeWidth={1.9} className="shrink-0 text-[#0B57D0]" />
-            <span className="flex-1 text-[18px] text-[#1F1F1F]">{label}</span>
-            <ChevronRight size={22} className="shrink-0 text-[#5F6368]" />
-          </button>
+            aria-label={action.label}
+            onClick={action.onClick}
+            className="press absolute left-0 z-10 block w-full bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#0B57D0]"
+            style={{
+              top: `${(index / 3) * 100}%`,
+              height: `${100 / 3}%`,
+              WebkitTapHighlightColor: "transparent",
+            }}
+          />
         ))}
       </div>
     </section>
