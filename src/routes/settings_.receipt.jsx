@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import BackButton from "@/components/demo/BackButton";
 import ReceiptStyle from "@/components/settings/ReceiptStyle";
+import PriceReceiptAssets from "@/components/settings/PriceReceiptAssets";
 
 export const Route = createFileRoute("/settings_/receipt")({
   head: () => ({ meta: [{ title: "Pay – Receipt style" }] }),
@@ -19,6 +20,10 @@ function ReceiptStylePage() {
       </p>
 
       <ReceiptStyle />
+
+      <div className="px-4">
+        <PriceReceiptAssets />
+      </div>
 
       <p className="mt-8 px-4 text-center text-[12px] font-medium text-[#5F6368]">No real money moves</p>
     </div>
