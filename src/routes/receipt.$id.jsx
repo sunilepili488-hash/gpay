@@ -103,9 +103,9 @@ function ReceiptPage() {
       className="anim-slide min-h-[100dvh] bg-white"
       style={{ paddingBottom: receipt.actionHeight + 72 }}
     >
-      <div className="sticky top-2 z-40 px-2">
+     <div className="fixed left-0 right-0 top-0 z-[100] w-full">
         <div
-          className={`flex items-center justify-between rounded-[28px] px-2 py-1.5 transition-[background-color,box-shadow] duration-200 ${
+          className={`flex items-center justify-between rounded-none px-2 py-1.5 transition-[background-color,box-shadow] duration-200 ${
             scrolled
               ? "bg-[#EEF1F6] shadow-[0_1px_4px_rgba(0,0,0,0.08)]"
               : "bg-white shadow-none"
