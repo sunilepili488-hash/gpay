@@ -117,10 +117,10 @@ function ReceiptPage() {
       className="min-h-[100dvh] bg-white"
       style={{ paddingBottom: receipt.actionHeight + 72 }}
     >
-      {/* Fixed top header */}
-      <div className="fixed left-1/2 top-0 z-[100] w-full max-w-[430px] -translate-x-1/2 px-2 pt-2">
+      {/* Fixed full-width header */}
+      <div className="fixed inset-x-0 top-0 z-[100] mx-auto w-full max-w-[430px]">
         <div
-          className={`flex items-center justify-between rounded-none px-2 py-1.5 transition-[background-color,box-shadow] duration-200 ${
+          className={`flex h-14 w-full items-center justify-between px-3 transition-[background-color,box-shadow] duration-200 ${
             scrolled
               ? "bg-[#EEF1F6] shadow-[0_1px_4px_rgba(0,0,0,0.08)]"
               : "bg-white shadow-none"
@@ -150,10 +150,10 @@ function ReceiptPage() {
         </div>
       </div>
 
-      {/* Space reserved for fixed header */}
-      <div className="h-[64px]" aria-hidden="true" />
+      {/* Space for fixed header */}
+      <div className="h-14" aria-hidden="true" />
 
-      {/* Scrollable receipt content */}
+      {/* Receipt content */}
       <div ref={captureRef} className="bg-white px-4 pb-6 pt-2">
         {receiptImage ? (
           <img
@@ -174,7 +174,7 @@ function ReceiptPage() {
               contact={contact}
               receipt={receipt}
               expanded={expanded}
-              onToggle={() => setExpanded((v) => !v)}
+              onToggle={() => setExpanded((value) => !value)}
             />
 
             <p className="mt-6 text-center text-[13px] font-medium text-[#5F6368]">
@@ -184,7 +184,6 @@ function ReceiptPage() {
         )}
       </div>
 
-      {/* Fixed bottom action bar */}
       <ReceiptActions transaction={transaction} contact={contact} />
     </div>
   );
