@@ -1,20 +1,24 @@
 import { useEffect } from "react";
 import { useCustomize } from "@/lib/demo/customize";
+import { DEFAULT_LAYOUT } from "@/lib/demo/layoutDefaults";
 import { fontStack, loadFontFamily, registerCustomFont } from "@/lib/demo/fonts";
 
-// Loads every font the layout refers to and applies the global body font.
+// Keep SSR safe if the customization context has not hydrated a layout yet.
 export default function FontLoader() {
-  const { layout } = useCustomize();
-  const fonts = layout.fonts || {};
-  const receipt = layout.receipt || {};
+  const customize = useCustomize();
+  const layout = customize?.layout || DEFAULT_LAYOUT;
+  const fonts = layout?.fonts || DEFAULT_LAYOUT.fonts;
+  const receipt = layout?.receipt || DEFAULT_LAYOUT.receipt;
+  const txList = layout?.txList || DEFAULT_LAYOUT.txList;
+  const chat = layout?.chat || DEFAULT_LAYOUT.chat;
 
   useEffect(() => {
     const used = [
       fonts.body,
-      layout.txList?.nameFont,
-      layout.txList?.amountFont,
-      layout.chat?.amountFont,
-      layout.chat?.textFont,
+      txList.nameFont,
+      txList.amountFont,
+      chat.amountFont,
+      chat.textFont,
       receipt.heading?.font,
       receipt.amount?.font,
       receipt.status?.font,
@@ -29,8 +33,8 @@ export default function FontLoader() {
     fonts.body,
     fonts.customName,
     fonts.customData,
-    layout.txList,
-    layout.chat,
+    txList,
+    chat,
     receipt,
   ]);
 
