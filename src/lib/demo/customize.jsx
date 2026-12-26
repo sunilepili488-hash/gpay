@@ -30,13 +30,15 @@ export function CustomizeProvider({ children }) {
   const [appName, setAppNameState] = useState("Pay");
   const [splashEnabled, setSplashEnabledState] = useState(false);
   const [layout, setLayoutState] = useState(DEFAULT_LAYOUT);
-  // Appearance page edits are staged in draftLayout until the user presses Save.
-  // null means normal immediate-save mode; an object means a draft session is active.
+
+  // Appearance page edits are staged until Save is pressed.
   const [draftLayout, setDraftLayout] = useState(null);
+
   const displayLayout = useMemo(
     () => (draftLayout === null ? layout : mergeLayout({ ...layout, ...draftLayout })),
     [layout, draftLayout]
   );
+
   const [editMode, setEditMode] = useState(false);
   const [editing, setEditing] = useState(null);
   const loaded = useRef(false);
@@ -72,43 +74,52 @@ export function CustomizeProvider({ children }) {
     try {
       const rawOverrides = window.localStorage.getItem(OVERRIDES_KEY);
       if (rawOverrides) setOverrides(JSON.parse(rawOverrides) || {});
+
       const rawScale = Number(window.localStorage.getItem(SCALE_KEY));
       if (rawScale >= 0.5 && rawScale <= 2) setGlobalScale(rawScale);
+
       const rawProfile = window.localStorage.getItem(PROFILE_KEY);
       if (rawProfile) setProfileState({ ...DEFAULT_PROFILE, ...JSON.parse(rawProfile) });
+
       setAskPinState(window.localStorage.getItem(ASKPIN_KEY) === "true");
       setLogoState(window.localStorage.getItem(LOGO_KEY) || "");
       setAppNameState((window.localStorage.getItem(APP_NAME_KEY) || "Pay").trim() || "Pay");
       setSplashEnabledState(window.localStorage.getItem(SPLASH_KEY) === "true");
+
       const rawLayout = window.localStorage.getItem(LAYOUT_KEY);
       if (rawLayout) setLayoutState(mergeLayout(JSON.parse(rawLayout)));
     } catch {
-      /* corrupt storage: keep defaults */
+      // Corrupt storage: keep defaults.
     }
+
     loaded.current = true;
     setStorageReady(true);
   }, []);
 
-  // Load shared customization from Supabase after local hydration. Local storage
-  // remains a cache/fallback, while the cloud copy is authoritative across devices.
+  // Load shared customization from Supabase after local hydration.
   useEffect(() => {
     if (!storageReady || !isSupabaseConfigured) {
       if (storageReady) cloudReady.current = true;
       return;
     }
+
     let active = true;
+
     const loadCloudSettings = async () => {
       const { data, error } = await supabase
         .from("app_customization_sync")
         .select("data, updated_at")
         .eq("id", "main")
         .maybeSingle();
+
       if (!active) return;
+
       if (error) {
         console.error("Supabase customization load failed:", error.message);
         cloudReady.current = true;
         return;
       }
+
       if (data?.data && typeof data.data === "object") {
         lastCloudSnapshot.current = JSON.stringify(data.data);
         applySettings(data.data);
@@ -123,16 +134,23 @@ export function CustomizeProvider({ children }) {
           splashEnabled,
           layout,
         };
+
         const { error: insertError } = await supabase.from("app_customization_sync").upsert({
           id: "main",
           data: localSettings,
           updated_at: new Date().toISOString(),
         });
-        if (insertError) console.error("Supabase customization initial save failed:", insertError.message);
-        else lastCloudSnapshot.current = JSON.stringify(localSettings);
+
+        if (insertError) {
+          console.error("Supabase customization initial save failed:", insertError.message);
+        } else {
+          lastCloudSnapshot.current = JSON.stringify(localSettings);
+        }
       }
+
       cloudReady.current = true;
     };
+
     loadCloudSettings();
 
     const applyRemote = async () => {
@@ -141,18 +159,32 @@ export function CustomizeProvider({ children }) {
         .select("data, updated_at")
         .eq("id", "main")
         .maybeSingle();
+
       if (!active || error || !data?.data) return;
+
       const snapshot = JSON.stringify(data.data);
       if (snapshot !== lastCloudSnapshot.current) {
         lastCloudSnapshot.current = snapshot;
         applySettings(data.data);
       }
     };
+
     const channel = supabase
       .channel("app-settings-live")
-      .on("postgres_changes", { event: "*", schema: "public", table: "app_customization_sync", filter: "id=eq.main" }, applyRemote)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "app_customization_sync",
+          filter: "id=eq.main",
+        },
+        applyRemote
+      )
       .subscribe();
+
     const interval = window.setInterval(applyRemote, 5000);
+
     return () => {
       active = false;
       window.clearInterval(interval);
@@ -162,18 +194,23 @@ export function CustomizeProvider({ children }) {
 
   useEffect(() => {
     if (!storageReady || !cloudReady.current || !isSupabaseConfigured) return;
+
     const settings = getSettingsSnapshot();
     const snapshot = JSON.stringify(settings);
+
     if (snapshot === lastCloudSnapshot.current) return;
+
     const timeout = window.setTimeout(async () => {
       const { error } = await supabase.from("app_customization_sync").upsert({
         id: "main",
         data: settings,
         updated_at: new Date().toISOString(),
       });
+
       if (error) console.error("Supabase customization save failed:", error.message);
       else lastCloudSnapshot.current = snapshot;
     }, 350);
+
     return () => window.clearTimeout(timeout);
   }, [storageReady, getSettingsSnapshot]);
 
@@ -181,36 +218,28 @@ export function CustomizeProvider({ children }) {
     if (!storageReady) return;
     try {
       window.localStorage.setItem(OVERRIDES_KEY, JSON.stringify(overrides));
-    } catch {
-      /* ignore */
-    }
+    } catch {}
   }, [overrides, storageReady]);
 
   useEffect(() => {
     if (!storageReady) return;
     try {
       window.localStorage.setItem(SCALE_KEY, String(globalScale));
-    } catch {
-      /* ignore */
-    }
+    } catch {}
   }, [globalScale, storageReady]);
 
   useEffect(() => {
     if (!storageReady) return;
     try {
       window.localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
-    } catch {
-      /* ignore */
-    }
+    } catch {}
   }, [profile, storageReady]);
 
   useEffect(() => {
     if (!storageReady) return;
     try {
       window.localStorage.setItem(ASKPIN_KEY, String(askPin));
-    } catch {
-      /* ignore */
-    }
+    } catch {}
   }, [askPin, storageReady]);
 
   useEffect(() => {
@@ -218,18 +247,14 @@ export function CustomizeProvider({ children }) {
     try {
       if (logo) window.localStorage.setItem(LOGO_KEY, logo);
       else window.localStorage.removeItem(LOGO_KEY);
-    } catch {
-      /* ignore */
-    }
+    } catch {}
   }, [logo, storageReady]);
 
   useEffect(() => {
     if (!storageReady) return;
     try {
       window.localStorage.setItem(APP_NAME_KEY, appName.trim() || "Pay");
-    } catch {
-      /* ignore */
-    }
+    } catch {}
   }, [appName, storageReady]);
 
   useEffect(() => {
@@ -237,22 +262,18 @@ export function CustomizeProvider({ children }) {
     try {
       window.localStorage.setItem(SPLASH_KEY, String(splashEnabled));
       document.documentElement.dataset.splashOff = splashEnabled ? "false" : "true";
-    } catch {
-      /* ignore */
-    }
+    } catch {}
   }, [splashEnabled, storageReady]);
 
   useEffect(() => {
     if (!storageReady) return;
     try {
-      // Only committed settings are persisted locally. Draft slider movement stays preview-only.
       window.localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
-    } catch {
-      /* ignore */
-    }
+    } catch {}
   }, [layout, storageReady]);
 
   const beginLayoutDraft = useCallback(() => setDraftLayout({}), []);
+
   const setLayout = useCallback((patch) => {
     if (draftLayout !== null) {
       setDraftLayout((prev) => ({ ...(prev || {}), ...patch }));
@@ -260,22 +281,22 @@ export function CustomizeProvider({ children }) {
       setLayoutState((prev) => ({ ...prev, ...patch }));
     }
   }, [draftLayout]);
+
   const saveLayout = useCallback((patch) => {
     setLayoutState((prev) => mergeLayout({ ...prev, ...(draftLayout || {}), ...(patch || {}) }));
-    // Keep the draft session open so additional edits still require another Save.
     setDraftLayout({});
   }, [draftLayout]);
+
   const discardLayoutDraft = useCallback(() => setDraftLayout({}), []);
   const endLayoutDraft = useCallback(() => setDraftLayout(null), []);
   const hasPendingLayout = draftLayout !== null && Object.keys(draftLayout).length > 0;
 
-  // Restores only the given layout keys to their defaults. In a draft session,
-  // reset is previewed and will not persist until Save Changes is pressed.
   const resetLayoutSection = useCallback((keys) => {
     const patch = {};
     keys.forEach((key) => {
       patch[key] = JSON.parse(JSON.stringify(DEFAULT_LAYOUT[key]));
     });
+
     if (draftLayout !== null) setDraftLayout((prev) => ({ ...(prev || {}), ...patch }));
     else setLayoutState((prev) => ({ ...prev, ...patch }));
   }, [draftLayout]);
@@ -326,8 +347,22 @@ export function CustomizeProvider({ children }) {
   }, []);
 
   const exportCustomization = useCallback(() => {
-    const payload = { version: 5, overrides, globalScale, profile, askPin, layout, logo, appName, splashEnabled };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const payload = {
+      version: 5,
+      overrides,
+      globalScale,
+      profile,
+      askPin,
+      layout,
+      logo,
+      appName,
+      splashEnabled,
+    };
+
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -338,6 +373,7 @@ export function CustomizeProvider({ children }) {
 
   const importCustomization = useCallback((json) => {
     const parsed = JSON.parse(json);
+
     if (parsed && typeof parsed === "object") {
       if (parsed.overrides && typeof parsed.overrides === "object") setOverrides(parsed.overrides);
       if (Number(parsed.globalScale) >= 0.5) setGlobalScale(Number(parsed.globalScale));
@@ -350,18 +386,20 @@ export function CustomizeProvider({ children }) {
       setDraftLayout(null);
       return true;
     }
+
     return false;
   }, []);
 
   const setSplashEnabled = useCallback((value) => {
     const enabled = Boolean(value);
     setSplashEnabledState(enabled);
+
     try {
       window.localStorage.setItem(SPLASH_KEY, String(enabled));
       document.documentElement.dataset.splashOff = enabled ? "false" : "true";
       if (enabled) window.location.reload();
     } catch {
-      /* state still updates for this session */
+      // State still updates for this session.
     }
   }, []);
 
@@ -373,7 +411,11 @@ export function CustomizeProvider({ children }) {
       globalScale,
       profile,
       askPin,
+
+      // Expose both names for compatibility with existing components.
+      layout: displayLayout,
       displayLayout,
+
       logo,
       appName,
       splashEnabled,
