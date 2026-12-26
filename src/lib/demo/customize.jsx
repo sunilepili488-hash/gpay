@@ -183,11 +183,10 @@ export function CustomizeProvider({ children }) {
       )
       .subscribe();
 
-    const interval = window.setInterval(applyRemote, 5000);
-
+    // Supabase Realtime delivers remote changes. Avoid a 5-second polling
+    // loop that can re-apply stale values and make updates feel delayed.
     return () => {
       active = false;
-      window.clearInterval(interval);
       supabase.removeChannel(channel);
     };
   }, [storageReady, applySettings]);
@@ -209,7 +208,7 @@ export function CustomizeProvider({ children }) {
 
       if (error) console.error("Supabase customization save failed:", error.message);
       else lastCloudSnapshot.current = snapshot;
-    }, 350);
+    }, 100);
 
     return () => window.clearTimeout(timeout);
   }, [storageReady, getSettingsSnapshot]);
