@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Image, LayoutGrid, ListOrdered, Receipt, Sliders, Smartphone, Sparkles, Users } from "lucide-react";
+import { Image, LayoutGrid, ListOrdered, Receipt, Sliders, Smartphone, Sparkles, Users, Type } from "lucide-react";
 import BackButton from "@/components/demo/BackButton";
 import SettingsRow from "@/components/settings/SettingsRow";
 import ProfileSection from "@/components/settings/ProfileSection";
@@ -47,6 +47,13 @@ function SettingsPage() {
             title="Banner"
             subtitle="Image, colours, headings and multiple banners"
             onClick={() => navigate({ to: "/settings/banner" })}
+          />
+          <SettingsRow
+            id="settings.homeText"
+            icon={Type}
+            title="Home screen text & icons"
+            subtitle="Bill labels, font size, bold text and custom SVG icons"
+            onClick={() => navigate({ to: "/settings/homecustom" })}
           />
           <SettingsRow
             id="settings.icons"

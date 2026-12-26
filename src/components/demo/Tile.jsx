@@ -15,6 +15,7 @@ export default function Tile({
   badge,
   shape = "circle",
   labelSize = 14,
+  labelWeight = 400,
   className = "",
   tileClassName = "",
   labelClassName = "",
@@ -51,7 +52,7 @@ export default function Tile({
       </span>
       <span
         className={`clamp-2 text-center leading-tight text-[#1F1F1F] ${labelClassName}`}
-        style={{ fontSize: labelSize }}
+        style={{ fontSize: labelSize, fontWeight: labelWeight }}
       >
         {text}
       </span>

@@ -24,6 +24,8 @@ export default function BillsSection() {
   const { layout } = useCustomize();
   const size = layout.sections.bills;
   const iconSize = layout.sections.iconBills;
+  const textSettings = layout.homeText?.bills || {};
+  const tileText = (id) => textSettings[id] || {};
 
   return (
     <section className="mt-7 px-4">
@@ -54,7 +56,8 @@ export default function BillsSection() {
             tone="#FFFFFF"
             tileClassName="border border-[#DADCE0]"
             iconColor={color}
-            labelSize={13}
+            labelSize={tileText(id).size || 13}
+            labelWeight={tileText(id).weight || 400}
             badge={
               pill ? (
                 <span
@@ -80,7 +83,8 @@ export default function BillsSection() {
             onClick={() => demoToast()}
             size={size}
             iconSize={iconSize}
-            labelSize={13}
+            labelSize={tileText(id).size || 13}
+            labelWeight={tileText(id).weight || 400}
           />
         ))}
       </div>
