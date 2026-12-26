@@ -9,9 +9,18 @@ export default function TransactionRow({ transaction, contact }) {
   const { layout } = useCustomize();
   const t = layout.txList;
   const isIn = transaction.direction === "in";
+  const rowGap = t.rowGap ?? 16;
 
   return (
-    <div className="flex items-center gap-3 py-3" style={{ paddingLeft: t.gap, paddingRight: t.gap }}>
+    <div
+      className="flex items-center gap-3"
+      style={{
+        paddingLeft: t.gap,
+        paddingRight: t.gap,
+        paddingTop: rowGap,
+        paddingBottom: rowGap,
+      }}
+    >
       <button
         type="button"
         aria-label={`Open chat with ${contact.name}`}
