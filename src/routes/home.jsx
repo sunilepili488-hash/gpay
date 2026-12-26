@@ -1,3 +1,4 @@
+```jsx
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import HomeBanner from "@/components/home/HomeBanner";
@@ -12,6 +13,7 @@ import ManageMoney from "@/components/home/ManageMoney";
 import BottomNav from "@/components/demo/BottomNav";
 import ScanPill from "@/components/demo/ScanPill";
 import { useCustomize } from "@/lib/demo/customize";
+import { DEFAULT_LAYOUT } from "@/lib/demo/layoutDefaults";
 
 export const Route = createFileRoute("/home")({
   head: () => ({ meta: [{ title: "Pay – Home" }] }),
@@ -19,12 +21,12 @@ export const Route = createFileRoute("/home")({
 });
 
 function HomePage() {
-  const { layout } = useCustomize();
+  const customize = useCustomize();
+  const layout = customize?.layout || DEFAULT_LAYOUT;
+  const bottomSpace = layout?.bottomSpace ?? DEFAULT_LAYOUT.bottomSpace;
+
   const [pillVisible, setPillVisible] = useState(true);
 
-  // The pill stays visible while scrolling. It hides only when the page has
-  // actually reached the bottom (the last row is fully on screen), and comes
-  // back as soon as the user scrolls up more than 16px.
   useEffect(() => {
     let frame = 0;
     let hidden = false;
@@ -34,6 +36,7 @@ function HomePage() {
       frame = 0;
       const node = document.scrollingElement || document.documentElement;
       if (!node) return;
+
       const top = node.scrollTop || window.scrollY || 0;
       const viewport = window.innerHeight;
       const distanceToEnd = node.scrollHeight - (top + viewport);
@@ -64,7 +67,10 @@ function HomePage() {
 
     const observer = new ResizeObserver(schedule);
     observer.observe(document.body);
-    if (document.fonts?.ready) document.fonts.ready.then(schedule).catch(() => {});
+
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(schedule).catch(() => {});
+    }
 
     const timeout = setTimeout(measure, 120);
 
@@ -83,7 +89,7 @@ function HomePage() {
   return (
     <div
       className="anim-fade min-h-[100dvh] bg-white"
-      style={{ paddingBottom: 72 + layout.bottomSpace }}
+      style={{ paddingBottom: 72 + bottomSpace }}
     >
       <HomeBanner />
       <QuickActions />
@@ -99,3 +105,4 @@ function HomePage() {
     </div>
   );
 }
+```
