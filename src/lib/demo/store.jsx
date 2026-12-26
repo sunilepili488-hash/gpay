@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { CONTACTS, DEMO_BANK, SEED_MESSAGES, SEED_TRANSACTIONS } from "./data";
 import { nowISO } from "./format";
 import { makeDemoTxnId, makeReferenceId } from "./receipt";
+import { supabase, isSupabaseConfigured } from "../supabaseClient";
 
 const STORAGE_KEY = "pay.v1";
 
@@ -24,26 +25,65 @@ export function DemoProvider({ children }) {
   // stale seed (which used to make new receipts look "not found").
   const [hydrated, setHydrated] = useState(false);
   const loaded = useRef(false);
+  const cloudReady = useRef(false);
+  const remoteUpdate = useRef(false);
+  const lastCloudUpdatedAt = useRef(null);
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.transactions)) {
-          // Older saves have no transaction "type": derive it once.
-          const transactions = parsed.transactions.map((transaction) => ({
-            ...transaction,
-            type: transaction.type || (transaction.title === "Bill payment" ? "bill" : "person"),
-          }));
-          setState({ ...initialState(), ...parsed, transactions });
+    let cancelled = false;
+    async function loadData() {
+      let localState = initialState();
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.transactions)) {
+            const transactions = parsed.transactions.map((transaction) => ({
+              ...transaction,
+              type: transaction.type || (transaction.title === "Bill payment" ? "bill" : "person"),
+            }));
+            localState = { ...initialState(), ...parsed, transactions };
+            setState(localState);
+          }
         }
+      } catch {
+        /* corrupt storage: fall back to the seed */
       }
-    } catch {
-      /* corrupt storage: fall back to the seed */
+      loaded.current = true;
+      setHydrated(true);
+
+      if (!isSupabaseConfigured) {
+        cloudReady.current = true;
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from("app_state")
+        .select("data, updated_at")
+        .eq("id", "main")
+        .maybeSingle();
+      if (cancelled) return;
+      if (error) {
+        console.error("Supabase load failed:", error.message);
+        cloudReady.current = true;
+        return;
+      }
+      if (data?.data && Array.isArray(data.data.transactions)) {
+        lastCloudUpdatedAt.current = data.updated_at;
+        remoteUpdate.current = true;
+        setState({ ...initialState(), ...data.data });
+      } else {
+        const { error: insertError } = await supabase.from("app_state").upsert({
+          id: "main",
+          data: localState,
+          updated_at: new Date().toISOString(),
+        });
+        if (insertError) console.error("Supabase initial save failed:", insertError.message);
+      }
+      cloudReady.current = true;
     }
-    loaded.current = true;
-    setHydrated(true);
+    loadData();
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
@@ -53,7 +93,51 @@ export function DemoProvider({ children }) {
     } catch {
       /* storage full or blocked */
     }
+    if (remoteUpdate.current) {
+      remoteUpdate.current = false;
+      return;
+    }
+    if (!isSupabaseConfigured || !cloudReady.current) return;
+    const timeout = window.setTimeout(async () => {
+      const updatedAt = new Date().toISOString();
+      const { error } = await supabase.from("app_state").upsert({
+        id: "main",
+        data: state,
+        updated_at: updatedAt,
+      });
+      if (error) console.error("Supabase save failed:", error.message);
+      else lastCloudUpdatedAt.current = updatedAt;
+    }, 450);
+    return () => window.clearTimeout(timeout);
   }, [state]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let active = true;
+    const applyRemote = async () => {
+      const { data, error } = await supabase
+        .from("app_state")
+        .select("data, updated_at")
+        .eq("id", "main")
+        .maybeSingle();
+      if (!active || error || !data?.data) return;
+      if (data.updated_at && data.updated_at !== lastCloudUpdatedAt.current) {
+        lastCloudUpdatedAt.current = data.updated_at;
+        remoteUpdate.current = true;
+        setState({ ...initialState(), ...data.data });
+      }
+    };
+    const channel = supabase
+      .channel("app-state-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "app_state", filter: "id=eq.main" }, applyRemote)
+      .subscribe();
+    const interval = window.setInterval(applyRemote, 5000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      supabase.removeChannel(channel);
+    };
+  }, []);
 
   const addPayment = useCallback(
     ({ contactId, amount, note = "", accountLast4 = "" }) => {
