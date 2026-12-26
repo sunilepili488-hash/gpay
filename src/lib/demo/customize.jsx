@@ -30,6 +30,13 @@ export function CustomizeProvider({ children }) {
   const [appName, setAppNameState] = useState("Pay");
   const [splashEnabled, setSplashEnabledState] = useState(false);
   const [layout, setLayoutState] = useState(DEFAULT_LAYOUT);
+  // Appearance page edits are staged in draftLayout until the user presses Save.
+  // null means normal immediate-save mode; an object means a draft session is active.
+  const [draftLayout, setDraftLayout] = useState(null);
+  const displayLayout = useMemo(
+    () => (draftLayout === null ? layout : mergeLayout({ ...layout, ...draftLayout })),
+    [layout, draftLayout]
+  );
   const [editMode, setEditMode] = useState(false);
   const [editing, setEditing] = useState(null);
   const loaded = useRef(false);
@@ -58,6 +65,7 @@ export function CustomizeProvider({ children }) {
     if (typeof settings.appName === "string") setAppNameState(settings.appName.trim().slice(0, 30) || "Pay");
     if (typeof settings.splashEnabled === "boolean") setSplashEnabledState(settings.splashEnabled);
     if (settings.layout && typeof settings.layout === "object") setLayoutState(mergeLayout(settings.layout));
+    setDraftLayout(null);
   }, []);
 
   useEffect(() => {
@@ -237,26 +245,40 @@ export function CustomizeProvider({ children }) {
   useEffect(() => {
     if (!storageReady) return;
     try {
+      // Only committed settings are persisted locally. Draft slider movement stays preview-only.
       window.localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
     } catch {
       /* ignore */
     }
   }, [layout, storageReady]);
 
+  const beginLayoutDraft = useCallback(() => setDraftLayout({}), []);
   const setLayout = useCallback((patch) => {
-    setLayoutState((prev) => ({ ...prev, ...patch }));
-  }, []);
+    if (draftLayout !== null) {
+      setDraftLayout((prev) => ({ ...(prev || {}), ...patch }));
+    } else {
+      setLayoutState((prev) => ({ ...prev, ...patch }));
+    }
+  }, [draftLayout]);
+  const saveLayout = useCallback((patch) => {
+    setLayoutState((prev) => mergeLayout({ ...prev, ...(draftLayout || {}), ...(patch || {}) }));
+    // Keep the draft session open so additional edits still require another Save.
+    setDraftLayout({});
+  }, [draftLayout]);
+  const discardLayoutDraft = useCallback(() => setDraftLayout({}), []);
+  const endLayoutDraft = useCallback(() => setDraftLayout(null), []);
+  const hasPendingLayout = draftLayout !== null && Object.keys(draftLayout).length > 0;
 
-  // Restores only the given layout keys to their defaults.
+  // Restores only the given layout keys to their defaults. In a draft session,
+  // reset is previewed and will not persist until Save Changes is pressed.
   const resetLayoutSection = useCallback((keys) => {
-    setLayoutState((prev) => {
-      const next = { ...prev };
-      keys.forEach((key) => {
-        next[key] = JSON.parse(JSON.stringify(DEFAULT_LAYOUT[key]));
-      });
-      return next;
+    const patch = {};
+    keys.forEach((key) => {
+      patch[key] = JSON.parse(JSON.stringify(DEFAULT_LAYOUT[key]));
     });
-  }, []);
+    if (draftLayout !== null) setDraftLayout((prev) => ({ ...(prev || {}), ...patch }));
+    else setLayoutState((prev) => ({ ...prev, ...patch }));
+  }, [draftLayout]);
 
   const setOverride = useCallback((id, patch) => {
     setOverrides((prev) => ({ ...prev, [id]: { ...(prev[id] || {}), ...patch } }));
@@ -300,6 +322,7 @@ export function CustomizeProvider({ children }) {
     setAppNameState("Pay");
     setSplashEnabledState(false);
     setLayoutState(DEFAULT_LAYOUT);
+    setDraftLayout(null);
   }, []);
 
   const exportCustomization = useCallback(() => {
@@ -324,6 +347,7 @@ export function CustomizeProvider({ children }) {
       if (typeof parsed.appName === "string") setAppNameState(parsed.appName.trim().slice(0, 30) || "Pay");
       if (typeof parsed.splashEnabled === "boolean") setSplashEnabledState(parsed.splashEnabled);
       if (parsed.layout) setLayoutState(mergeLayout(parsed.layout));
+      setDraftLayout(null);
       return true;
     }
     return false;
@@ -349,7 +373,7 @@ export function CustomizeProvider({ children }) {
       globalScale,
       profile,
       askPin,
-      layout,
+      displayLayout,
       logo,
       appName,
       splashEnabled,
@@ -364,6 +388,11 @@ export function CustomizeProvider({ children }) {
       resetIcons,
       setGlobalScale,
       setLayout,
+      saveLayout,
+      beginLayoutDraft,
+      discardLayoutDraft,
+      endLayoutDraft,
+      hasPendingLayout,
       resetLayoutSection,
       setProfile,
       setAskPin: setAskPinState,
@@ -379,7 +408,7 @@ export function CustomizeProvider({ children }) {
       globalScale,
       profile,
       askPin,
-      layout,
+      displayLayout,
       logo,
       appName,
       splashEnabled,
@@ -392,6 +421,11 @@ export function CustomizeProvider({ children }) {
       resetIcon,
       resetIcons,
       setLayout,
+      saveLayout,
+      beginLayoutDraft,
+      discardLayoutDraft,
+      endLayoutDraft,
+      hasPendingLayout,
       resetLayoutSection,
       setProfile,
       openEditor,

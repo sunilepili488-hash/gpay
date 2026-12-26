@@ -1,0 +1,21 @@
+GPay Appearance Save Changes update
+
+Updated:
+- Appearance controls now stage layout changes for live preview.
+- Slider and other layout edits on Appearance do not write to local storage or Supabase until Save Changes is pressed.
+- Save Changes commits the pending layout together and allows another draft editing session on the same page.
+- Discard restores the last saved appearance values.
+- Home Customizer uses saveLayout so its existing Save Changes button still commits its local draft.
+- Leaving Appearance without saving discards pending Appearance edits.
+
+Apply:
+1. Back up your current project.
+2. Extract this ZIP.
+3. Copy the contents of gpay-main into your existing project folder, replacing files when asked.
+4. Run: npm run build
+5. If build succeeds: git add .
+6. git commit -m "Add staged save for appearance settings"
+7. git pull --rebase origin main
+8. git push origin main
+
+Do not replace your existing .env file. Keep Supabase secret keys out of browser/VITE variables.

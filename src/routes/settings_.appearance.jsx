@@ -9,7 +9,7 @@ export const Route = createFileRoute("/settings_/appearance")({
 
 function AppearancePage() {
   return (
-    <div className="anim-slide min-h-[100dvh] bg-white pb-16">
+    <div className="anim-slide min-h-[100dvh] bg-white pb-28">
       <div className="flex items-center gap-2 px-2 pt-2">
         <BackButton fallback="/settings" />
         <h1 className="text-[24px] leading-tight text-[#1F1F1F]">Appearance</h1>

@@ -20,7 +20,7 @@ const GROUPS = [
 ];
 
 function HomeCustomPage() {
-  const { layout, setLayout } = useCustomize();
+  const { layout, saveLayout } = useCustomize();
   const [draft, setDraft] = useState(() => JSON.parse(JSON.stringify(layout.homeText || { bills: {}, quickActions: {}, moneyActions: {} })));
   const [group, setGroup] = useState("bills");
   const [itemId, setItemId] = useState("bills.electricity");
@@ -31,7 +31,7 @@ function HomeCustomPage() {
   useEffect(() => { setSaved(false); }, [draft]);
   const update = (patch) => setDraft((prev) => ({ ...prev, [group]: { ...(prev[group] || {}), [activeItem[0]]: { ...(prev[group]?.[activeItem[0]] || {}), ...patch } } }));
   const resetItem = () => setDraft((prev) => { const next = { ...prev, [group]: { ...(prev[group] || {}) } }; delete next[group][activeItem[0]]; return next; });
-  const save = () => { setLayout({ homeText: draft }); setSaved(true); };
+  const save = () => { saveLayout({ homeText: draft }); setSaved(true); };
   const previewSvg = svgToDataUrl(current.svg || "");
   return <div className="anim-slide min-h-[100dvh] bg-white pb-20">
     <div className="flex items-center gap-2 px-2 pt-2"><BackButton fallback="/settings" /><h1 className="text-[23px] leading-tight text-[#1F1F1F]">Home screen customizer</h1></div>
