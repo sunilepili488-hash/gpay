@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import html2canvas from "html2canvas";
@@ -9,6 +10,7 @@ import ReceiptDetails from "@/components/receipt/ReceiptDetails";
 import { useDemo, findContact } from "@/lib/demo/store";
 import { useCustomize } from "@/lib/demo/customize";
 import { demoToast } from "@/lib/demo/toast";
+import { getTransactionReceiptAsset } from "@/lib/demo/priceReceiptAssets";
 
 export const Route = createFileRoute("/receipt/$id")({
   head: () => ({ meta: [{ title: "Pay – Receipt" }] }),
@@ -21,22 +23,27 @@ function ReceiptPage() {
   const { transactions, contacts, hydrated } = useDemo();
   const { layout } = useCustomize();
   const receipt = layout.receipt;
+
   const [expanded, setExpanded] = useState(true);
   const [scrolled, setScrolled] = useState(false);
   const captureRef = useRef(null);
 
   useEffect(() => {
     let frame = 0;
+
     const measure = () => {
       frame = 0;
       const node = document.scrollingElement || document.documentElement;
       setScrolled((node?.scrollTop || window.scrollY || 0) > 8);
     };
+
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(measure);
     };
+
     window.addEventListener("scroll", schedule, { passive: true });
     measure();
+
     return () => {
       window.removeEventListener("scroll", schedule);
       if (frame) cancelAnimationFrame(frame);
@@ -51,7 +58,9 @@ function ReceiptPage() {
         <div className="px-2 pt-2">
           <BackButton fallback="/transactions" />
         </div>
-        <p className="mt-16 text-center text-[15px] text-[#5F6368]">Loading  receipt…</p>
+        <p className="mt-16 text-center text-[15px] text-[#5F6368]">
+          Loading receipt…
+        </p>
       </div>
     );
   }
@@ -62,11 +71,16 @@ function ReceiptPage() {
         <div className="px-2 pt-2">
           <BackButton fallback="/transactions" />
         </div>
+
         <div className="mt-16 flex flex-col items-center px-8 text-center">
-          <p className="text-[18px] text-[#1F1F1F]">This  receipt is no longer available</p>
+          <p className="text-[18px] text-[#1F1F1F]">
+            This receipt is no longer available
+          </p>
+
           <p className="mt-2 text-[14px] leading-snug text-[#5F6368]">
             It may have been deleted from Settings → Transactions.
           </p>
+
           <button
             type="button"
             onClick={() => navigate({ to: "/transactions" })}
@@ -80,7 +94,8 @@ function ReceiptPage() {
   }
 
   const contact = findContact(contacts, transaction.contactId);
-  const receiptImage = contact.receiptImage || receipt.image;
+  const transactionImage = getTransactionReceiptAsset(transaction.id);
+  const receiptImage = transaction.receiptImage || transactionImage || contact.receiptImage || receipt.image;
 
   const download = async () => {
     try {
@@ -89,6 +104,7 @@ function ReceiptPage() {
         scale: 2,
         useCORS: true,
       });
+
       const link = document.createElement("a");
       link.download = `pay-receipt-${transaction.id}.png`;
       link.href = canvas.toDataURL("image/png");
@@ -100,18 +116,20 @@ function ReceiptPage() {
 
   return (
     <div
-      className="anim-slide min-h-[100dvh] bg-white"
+      className="min-h-[100dvh] bg-white"
       style={{ paddingBottom: receipt.actionHeight + 72 }}
     >
-      <div className="sticky top-2 z-40 px-2">
+      {/* Fixed full-width header */}
+      <div className="fixed inset-x-0 top-0 z-[100] mx-auto w-full max-w-[430px]">
         <div
-          className={`flex items-center justify-between rounded-[28px] px-2 py-1.5 transition-[background-color,box-shadow] duration-200 ${
+          className={`flex h-14 w-full items-center justify-between px-3 transition-[background-color,box-shadow] duration-200 ${
             scrolled
               ? "bg-[#EEF1F6] shadow-[0_1px_4px_rgba(0,0,0,0.08)]"
               : "bg-white shadow-none"
           }`}
         >
           <BackButton fallback="/transactions" />
+
           <div className="flex items-center">
             <button
               type="button"
@@ -121,6 +139,7 @@ function ReceiptPage() {
             >
               <Download size={22} className="text-[#1F1F1F]" />
             </button>
+
             <button
               type="button"
               aria-label="More options"
@@ -133,25 +152,38 @@ function ReceiptPage() {
         </div>
       </div>
 
+      {/* Space for fixed header */}
+      <div className="h-14" aria-hidden="true" />
+
+      {/* Receipt content */}
       <div ref={captureRef} className="bg-white px-4 pb-6 pt-2">
+        <div className="mb-3 flex justify-center" aria-label="Demo receipt label">
+          <span className="rounded-md border border-[#B3261E] bg-[#FCE8E6] px-3 py-1 text-[12px] font-bold tracking-[0.18em] text-[#B3261E]">
+            DEMO
+          </span>
+        </div>
         {receiptImage ? (
-          <>
-            <img
-              src={receiptImage}
-              alt="Custom receipt page"
-              className="mx-auto block h-auto w-full object-contain"
-            />
-          </>
+          <img
+            src={receiptImage}
+            alt="Custom receipt page"
+            className="mx-auto block h-auto w-full object-contain"
+          />
         ) : (
           <>
-            <ReceiptHeader transaction={transaction} contact={contact} receipt={receipt} />
+            <ReceiptHeader
+              transaction={transaction}
+              contact={contact}
+              receipt={receipt}
+            />
+
             <ReceiptDetails
               transaction={transaction}
               contact={contact}
               receipt={receipt}
               expanded={expanded}
-              onToggle={() => setExpanded((v) => !v)}
+              onToggle={() => setExpanded((value) => !value)}
             />
+
             <p className="mt-6 text-center text-[13px] font-medium text-[#5F6368]">
               No real payment was made
             </p>

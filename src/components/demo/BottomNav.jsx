@@ -38,7 +38,7 @@ export default function BottomNav() {
         >
           <span
             className={`grid h-8 w-16 place-items-center rounded-full transition-colors ${
-              isMoney ? "bg-[#00344D]" : "bg-transparent"
+             isMoney ? "bg-[#C2E7FF]" : "bg-transparent"
             }`}
           >
             <span
@@ -51,12 +51,12 @@ export default function BottomNav() {
                 icon={IndianRupee}
                 size={12}
                 strokeWidth={2.4}
-                color={isMoney ? "#00344D" : "#3C4043"}
+               color={isMoney ? "#0B57D0" : "#3C4043"}
                 label="Money tab"
               />
             </span>
           </span>
-          <span className={`text-[12px] ${isMoney ? "font-bold text-[#00344D]" : "text-[#3C4043]"}`}>
+          <span className={`text-[12px] ${isMoney ? "font-medium text-[#0B57D0]" : "text-[#3C4043]"}`}>
             Money
           </span>
         </Link>

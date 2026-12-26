@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Plus, Trash2 } from "lucide-react";
+import { ImageUp, Plus, Trash2 } from "lucide-react";
 import { useDemo } from "@/lib/demo/store";
 import { useCustomize } from "@/lib/demo/customize";
 import { DEMO_TODAY } from "@/lib/demo/data";
 import { parseISO } from "@/lib/demo/format";
 import { demoToast } from "@/lib/demo/toast";
+import { fileToPngDataUrl } from "@/lib/demo/image";
 
 const MONTHS = [
   "January",
@@ -46,6 +47,7 @@ function initialForm(transaction, contacts) {
       note: "",
       color: "#3F51B5",
       extraRows: [],
+      receiptImage: "",
     };
   }
   const contact = contacts.find((item) => item.id === transaction.contactId);
@@ -62,6 +64,7 @@ function initialForm(transaction, contacts) {
     note: transaction.note || "",
     color: contact?.color || "#3F51B5",
     extraRows: Array.isArray(transaction.extraRows) ? transaction.extraRows : [],
+    receiptImage: transaction.receiptImage || "",
   };
 }
 
@@ -73,6 +76,40 @@ export default function DemoTransactionForm({ transaction = null, onDone }) {
   const set = (patch) => setForm((prev) => ({ ...prev, ...patch }));
 
   const rows = form.extraRows || [];
+
+  // Each transaction owns its own receipt artwork. It is stored on the
+  // transaction record, never on the contact/global receipt settings.
+  const uploadTransactionReceipt = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    if (file.size > 2 * 1024 * 1024) {
+      demoToast("Choose a receipt image smaller than 2 MB");
+      return;
+    }
+
+    try {
+      if (file.type === "image/svg+xml" || file.name.toLowerCase().endsWith(".svg")) {
+        const source = await file.text();
+        if (!/<svg[\s>]/i.test(source) || /<script\b|<foreignObject\b|javascript:|\son[a-z]+\s*=/i.test(source)) {
+          throw new Error("This SVG contains unsupported or unsafe content");
+        }
+        const cleaned = source
+          .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "")
+          .replace(/<foreignObject\b[^>]*>[\s\S]*?<\/foreignObject\s*>/gi, "")
+          .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+          .replace(/(?:href|xlink:href)\s*=\s*("|')(?!#)[\s\S]*?\1/gi, "");
+        set({ receiptImage: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(cleaned)}` });
+      } else if (["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+        set({ receiptImage: await fileToPngDataUrl(file, 1200) });
+      } else {
+        throw new Error("Choose SVG, PNG, JPG or WEBP");
+      }
+    } catch (error) {
+      demoToast(error.message || "Could not upload this receipt image");
+    }
+  };
   const addRow = () => {
     if (rows.length >= 6) return;
     set({ extraRows: [...rows, { id: `r${Date.now().toString(36)}`, label: "", value: "" }] });
@@ -125,6 +162,7 @@ export default function DemoTransactionForm({ transaction = null, onDone }) {
         form.direction === "in" ? "Received" : form.type === "bill" ? "Bill payment" : "Paid",
       note: form.note,
       extraRows: rows.filter((row) => row.label.trim() || row.value.trim()),
+      receiptImage: form.receiptImage || "",
     };
 
     if (transaction) {
@@ -277,6 +315,22 @@ export default function DemoTransactionForm({ transaction = null, onDone }) {
           className="mt-1 h-11 w-full rounded-[12px] border border-[#C4C7C5] px-3 text-[15px] outline-none focus:border-[#0B57D0]"
         />
       </label>
+
+      <div className="mt-4 rounded-[14px] border border-[#DADCE0] p-3">
+        <p className="text-[13px] font-medium text-[#202124]">This transaction's receipt image</p>
+        <p className="mt-1 text-[12px] text-[#5F6368]">Upload a separate SVG or image for this transaction only. Other transactions will keep their own designs.</p>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <label className="press flex h-10 cursor-pointer items-center gap-2 rounded-full border border-[#C4C7C5] bg-white px-3 text-[13px] text-[#1F1F1F]">
+            <ImageUp size={15} className="text-[#0B57D0]" />
+            {form.receiptImage ? "Change image / SVG" : "Upload image / SVG"}
+            <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" onChange={uploadTransactionReceipt} className="hidden" />
+          </label>
+          {form.receiptImage ? (
+            <button type="button" onClick={() => set({ receiptImage: "" })} className="press h-10 rounded-full border border-[#C4C7C5] px-3 text-[13px] text-[#B3261E]">Remove</button>
+          ) : null}
+        </div>
+        {form.receiptImage ? <p className="mt-2 text-[11px] text-[#137333]">A custom design is attached to this transaction. The receipt will still show DEMO.</p> : null}
+      </div>
 
       <div className="mt-3">
         <span className="text-[12px] text-[#5F6368]">Extra receipt rows (optional)</span>

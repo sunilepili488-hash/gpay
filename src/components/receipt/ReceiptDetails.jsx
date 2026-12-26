@@ -14,7 +14,7 @@ export default function ReceiptDetails({ transaction, contact, receipt, expanded
   const rows = extraRowsFor(transaction, receipt);
 
   return (
-    <div className="relative mt-6 rounded-[24px] border border-[#DADCE0]">
+   <div className="relative mt-6 w-full rounded-none border border-[#DADCE0]">
       <button
         type="button"
         onClick={onToggle}
