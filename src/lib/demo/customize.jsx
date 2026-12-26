@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import IconEditor from "@/components/demo/IconEditor";
 import { DEFAULT_LAYOUT, mergeLayout } from "./layoutDefaults";
+import { supabase, isSupabaseConfigured } from "../supabaseClient";
 
 const OVERRIDES_KEY = "pay.iconOverrides";
 const SCALE_KEY = "pay.globalIconScale";
@@ -33,6 +34,31 @@ export function CustomizeProvider({ children }) {
   const [editing, setEditing] = useState(null);
   const loaded = useRef(false);
   const [storageReady, setStorageReady] = useState(false);
+  const cloudReady = useRef(false);
+  const lastCloudSnapshot = useRef("");
+
+  const getSettingsSnapshot = useCallback(() => ({
+    overrides,
+    globalScale,
+    profile,
+    askPin,
+    logo,
+    appName,
+    splashEnabled,
+    layout,
+  }), [overrides, globalScale, profile, askPin, logo, appName, splashEnabled, layout]);
+
+  const applySettings = useCallback((settings) => {
+    if (!settings || typeof settings !== "object") return;
+    if (settings.overrides && typeof settings.overrides === "object") setOverrides(settings.overrides);
+    if (Number(settings.globalScale) >= 0.5 && Number(settings.globalScale) <= 2) setGlobalScale(Number(settings.globalScale));
+    if (settings.profile && typeof settings.profile === "object") setProfileState({ ...DEFAULT_PROFILE, ...settings.profile });
+    if (typeof settings.askPin === "boolean") setAskPinState(settings.askPin);
+    if (typeof settings.logo === "string") setLogoState(settings.logo);
+    if (typeof settings.appName === "string") setAppNameState(settings.appName.trim().slice(0, 30) || "Pay");
+    if (typeof settings.splashEnabled === "boolean") setSplashEnabledState(settings.splashEnabled);
+    if (settings.layout && typeof settings.layout === "object") setLayoutState(mergeLayout(settings.layout));
+  }, []);
 
   useEffect(() => {
     try {
@@ -54,6 +80,94 @@ export function CustomizeProvider({ children }) {
     loaded.current = true;
     setStorageReady(true);
   }, []);
+
+  // Load shared customization from Supabase after local hydration. Local storage
+  // remains a cache/fallback, while the cloud copy is authoritative across devices.
+  useEffect(() => {
+    if (!storageReady || !isSupabaseConfigured) {
+      if (storageReady) cloudReady.current = true;
+      return;
+    }
+    let active = true;
+    const loadCloudSettings = async () => {
+      const { data, error } = await supabase
+        .from("app_customization_sync")
+        .select("data, updated_at")
+        .eq("id", "main")
+        .maybeSingle();
+      if (!active) return;
+      if (error) {
+        console.error("Supabase customization load failed:", error.message);
+        cloudReady.current = true;
+        return;
+      }
+      if (data?.data && typeof data.data === "object") {
+        lastCloudSnapshot.current = JSON.stringify(data.data);
+        applySettings(data.data);
+      } else {
+        const localSettings = {
+          overrides,
+          globalScale,
+          profile,
+          askPin,
+          logo,
+          appName,
+          splashEnabled,
+          layout,
+        };
+        const { error: insertError } = await supabase.from("app_customization_sync").upsert({
+          id: "main",
+          data: localSettings,
+          updated_at: new Date().toISOString(),
+        });
+        if (insertError) console.error("Supabase customization initial save failed:", insertError.message);
+        else lastCloudSnapshot.current = JSON.stringify(localSettings);
+      }
+      cloudReady.current = true;
+    };
+    loadCloudSettings();
+
+    const applyRemote = async () => {
+      const { data, error } = await supabase
+        .from("app_customization_sync")
+        .select("data, updated_at")
+        .eq("id", "main")
+        .maybeSingle();
+      if (!active || error || !data?.data) return;
+      const snapshot = JSON.stringify(data.data);
+      if (snapshot !== lastCloudSnapshot.current) {
+        lastCloudSnapshot.current = snapshot;
+        applySettings(data.data);
+      }
+    };
+    const channel = supabase
+      .channel("app-settings-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "app_customization_sync", filter: "id=eq.main" }, applyRemote)
+      .subscribe();
+    const interval = window.setInterval(applyRemote, 5000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      supabase.removeChannel(channel);
+    };
+  }, [storageReady, applySettings]);
+
+  useEffect(() => {
+    if (!storageReady || !cloudReady.current || !isSupabaseConfigured) return;
+    const settings = getSettingsSnapshot();
+    const snapshot = JSON.stringify(settings);
+    if (snapshot === lastCloudSnapshot.current) return;
+    const timeout = window.setTimeout(async () => {
+      const { error } = await supabase.from("app_customization_sync").upsert({
+        id: "main",
+        data: settings,
+        updated_at: new Date().toISOString(),
+      });
+      if (error) console.error("Supabase customization save failed:", error.message);
+      else lastCloudSnapshot.current = snapshot;
+    }, 350);
+    return () => window.clearTimeout(timeout);
+  }, [storageReady, getSettingsSnapshot]);
 
   useEffect(() => {
     if (!storageReady) return;
