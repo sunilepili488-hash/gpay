@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, ImageUp, Link2, X } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useCustomize } from "@/lib/demo/customize";
@@ -7,8 +7,8 @@ import { svgToDataUrl } from "@/lib/demo/svg";
 import { ICON_MAP, ICON_NAMES } from "./iconLibrary";
 
 export default function IconEditor() {
-  const { editing, closeEditor, overrides, setOverride, replaceOverride, resetIcon } = useCustomize();
-  const snapshot = useRef(null);
+  const { editing, closeEditor, overrides, replaceOverride } = useCustomize();
+  const [draft, setDraft] = useState(null);
   const [url, setUrl] = useState("");
   const [svg, setSvg] = useState("");
   const [error, setError] = useState("");
@@ -18,8 +18,9 @@ export default function IconEditor() {
 
   useEffect(() => {
     if (!editingId) return;
-    snapshot.current = overrides[editingId] ? { ...overrides[editingId] } : null;
-    setUrl(overrides[editingId]?.src || "");
+    const initial = overrides[editingId] ? { ...overrides[editingId] } : null;
+    setDraft(initial);
+    setUrl(initial?.src && !initial.src.startsWith("data:") ? initial.src : "");
     setSvg("");
     setError("");
     setShowLibrary(false);
@@ -28,9 +29,13 @@ export default function IconEditor() {
 
   if (!editing) return null;
 
-  const o = overrides[editing.id] || {};
+  const o = draft || {};
   const previewSize = Math.round(46 * (o.size || 1));
   const Glyph = (o.glyph && ICON_MAP[o.glyph]) || null;
+
+  const updateDraft = (patch) => {
+    setDraft((prev) => ({ ...(prev || {}), ...patch }));
+  };
 
   const applyUrl = () => {
     const value = url.trim();
@@ -41,7 +46,7 @@ export default function IconEditor() {
     const probe = new Image();
     probe.onload = () => {
       setError("");
-      setOverride(editing.id, { src: value, glyph: null });
+      updateDraft({ src: value, glyph: null });
     };
     probe.onerror = () => setError("Could not load this image");
     probe.src = value;
@@ -54,7 +59,7 @@ export default function IconEditor() {
       const dataUrl = await fileToDataUrl(file, 256);
       setUrl("");
       setError("");
-      setOverride(editing.id, { src: dataUrl, glyph: null });
+      updateDraft({ src: dataUrl, glyph: null });
     } catch {
       setError("Could not read this image");
     }
@@ -69,11 +74,20 @@ export default function IconEditor() {
     }
     setError("");
     setUrl("");
-    setOverride(editing.id, { src: dataUrl, glyph: null });
+    updateDraft({ src: dataUrl, glyph: null });
+  };
+
+  const handleSave = () => {
+    const hasValues =
+      draft &&
+      Object.values(draft).some(
+        (v) => v !== undefined && v !== null && v !== "" && v !== false
+      );
+    replaceOverride(editing.id, hasValues ? draft : null);
+    closeEditor();
   };
 
   const cancel = () => {
-    replaceOverride(editing.id, snapshot.current);
     closeEditor();
   };
 
@@ -160,7 +174,7 @@ export default function IconEditor() {
                   key={name}
                   type="button"
                   aria-label={name}
-                  onClick={() => setOverride(editing.id, { glyph: name, src: null })}
+                  onClick={() => updateDraft({ glyph: name, src: null })}
                   className={`press grid h-11 w-full place-items-center rounded-[10px] border ${
                     o.glyph === name ? "border-[#0B57D0] bg-[#E8F0FE]" : "border-[#E0E3E7] bg-white"
                   }`}
@@ -181,7 +195,7 @@ export default function IconEditor() {
             value={svg}
             onChange={(event) => setSvg(event.target.value)}
             rows={3}
-            placeholder="<svg viewBox=&quot;0 0 24 24&quot;>…</svg>"
+            placeholder='<svg viewBox="0 0 24 24">…</svg>'
             className="mt-1.5 w-full rounded-[12px] border border-[#C4C7C5] px-3 py-2 font-mono text-[12px] text-[#1F1F1F] outline-none focus:border-[#0B57D0]"
           />
           <button
@@ -199,21 +213,21 @@ export default function IconEditor() {
             min={50}
             max={200}
             value={Math.round((o.size || 1) * 100)}
-            onChange={(value) => setOverride(editing.id, { size: value / 100 })}
+            onChange={(value) => updateDraft({ size: value / 100 })}
           />
           <Slider
             label="Tile size"
             min={60}
             max={150}
             value={Math.round((o.tileSize || 1) * 100)}
-            onChange={(value) => setOverride(editing.id, { tileSize: value / 100 })}
+            onChange={(value) => updateDraft({ tileSize: value / 100 })}
           />
 
           <div className="mt-4 flex items-center justify-between">
             <span className="text-[15px] text-[#1F1F1F]">Hide this icon</span>
             <Switch
               checked={Boolean(o.hidden)}
-              onCheckedChange={(checked) => setOverride(editing.id, { hidden: checked })}
+              onCheckedChange={(checked) => updateDraft({ hidden: checked })}
               aria-label="Hide this icon"
             />
           </div>
@@ -225,7 +239,7 @@ export default function IconEditor() {
             <input
               id="icon-label"
               value={o.label || ""}
-              onChange={(event) => setOverride(editing.id, { label: event.target.value })}
+              onChange={(event) => updateDraft({ label: event.target.value })}
               placeholder={editing.label || "Label under the icon"}
               className="mt-1.5 h-11 w-full rounded-[12px] border border-[#C4C7C5] px-3 text-[15px] outline-none focus:border-[#0B57D0]"
             />
@@ -238,12 +252,12 @@ export default function IconEditor() {
                 type="color"
                 aria-label="Tile colour"
                 value={o.tileColor || "#F4F6FF"}
-                onChange={(event) => setOverride(editing.id, { tileColor: event.target.value })}
+                onChange={(event) => updateDraft({ tileColor: event.target.value })}
                 className="h-9 w-12 rounded-[8px] border border-[#C4C7C5] bg-white"
               />
               <button
                 type="button"
-                onClick={() => setOverride(editing.id, { tileColor: "" })}
+                onClick={() => updateDraft({ tileColor: "" })}
                 className="text-[13px] text-[#0B57D0]"
               >
                 Clear
@@ -255,7 +269,7 @@ export default function IconEditor() {
         <button
           type="button"
           onClick={() => {
-            resetIcon(editing.id);
+            setDraft(null);
             setUrl("");
             setError("");
           }}
@@ -266,7 +280,7 @@ export default function IconEditor() {
 
         <button
           type="button"
-          onClick={closeEditor}
+          onClick={handleSave}
           className="press mt-3 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#0B57D0] text-[16px] font-medium text-white"
         >
           <Check size={18} /> Save
@@ -290,7 +304,7 @@ function Slider({ label, min, max, value, onChange }) {
         value={value}
         aria-label={label}
         onChange={(event) => onChange(Number(event.target.value))}
-        className="mt-2 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[#DADCE0] accent-[#0B57D0]"
+        className="mt-2 h-1.5 w-full touch-none cursor-pointer appearance-none rounded-full bg-[#DADCE0] accent-[#0B57D0]"
       />
     </div>
   );
