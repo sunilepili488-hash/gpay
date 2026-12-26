@@ -1,6 +1,11 @@
-
 import { useEffect, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
+
+function roundToStep(num, step) {
+  const stepStr = String(step);
+  const decimals = stepStr.includes(".") ? stepStr.split(".")[1].length : 0;
+  return Number(num.toFixed(decimals));
+}
 
 export default function SizeControl({
   label,
@@ -14,28 +19,49 @@ export default function SizeControl({
   onReset,
 }) {
   const [localValue, setLocalValue] = useState(value);
+  const localValueRef = useRef(value);
+  const prevPropValueRef = useRef(value);
   const dragging = useRef(false);
 
   useEffect(() => {
-    if (!dragging.current) {
-      setLocalValue(value);
+    // Only sync from parent when prop actually changes externally and user isn't dragging.
+    if (value !== prevPropValueRef.current) {
+      prevPropValueRef.current = value;
+      if (!dragging.current && value !== localValueRef.current) {
+        localValueRef.current = value;
+        setLocalValue(value);
+      }
     }
   }, [value]);
 
-  const commitValue = () => {
-    dragging.current = false;
+  const clamp = (raw) => {
+    const num = Number(raw);
+    if (Number.isNaN(num)) return localValueRef.current;
+    return roundToStep(Math.min(max, Math.max(min, num)), step);
   };
 
-  // Update the draft immediately on every slider movement. The control keeps
-  // its exact dragged value instead of waiting for pointer-up to notify React.
+  const commitValue = () => {
+    if (!dragging.current) return;
+    dragging.current = false;
+    const finalVal = localValueRef.current;
+    prevPropValueRef.current = finalVal;
+    onChange(finalVal);
+  };
+
   const updateValue = (nextValue) => {
-    const next = Math.min(max, Math.max(min, Number(nextValue)));
+    const next = clamp(nextValue);
+    if (next === localValueRef.current) return;
+    localValueRef.current = next;
+    prevPropValueRef.current = next;
     setLocalValue(next);
     onChange(next);
   };
 
   const changeByStep = (amount) => {
-    const next = Math.min(max, Math.max(min, value + amount));
+    dragging.current = false;
+    const next = clamp(localValueRef.current + amount);
+    localValueRef.current = next;
+    prevPropValueRef.current = next;
     setLocalValue(next);
     onChange(next);
   };
@@ -103,7 +129,7 @@ export default function SizeControl({
           onPointerCancel={commitValue}
           onBlur={commitValue}
           onKeyUp={commitValue}
-          className="h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-[#DADCE0] accent-[#0B57D0]"
+          className="h-1.5 min-w-0 flex-1 touch-none cursor-pointer appearance-none rounded-full bg-[#DADCE0] accent-[#0B57D0]"
         />
 
         <button
