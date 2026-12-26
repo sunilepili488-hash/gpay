@@ -6,6 +6,17 @@ import { supabase, isSupabaseConfigured } from "../supabaseClient";
 
 const STORAGE_KEY = "pay.v1";
 
+const CLIENT_ID =
+  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `store_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+
+function stripSyncMeta(obj) {
+  if (!obj || typeof obj !== "object") return obj;
+  const { _sync, ...rest } = obj;
+  return rest;
+}
+
 function initialState() {
   return {
     balance: DEMO_BANK.balance,
@@ -15,22 +26,95 @@ function initialState() {
   };
 }
 
+function normalizeState(raw) {
+  const base = initialState();
+  const clean = stripSyncMeta(raw);
+  if (!clean || !Array.isArray(clean.transactions)) return base;
+  const transactions = clean.transactions.map((transaction) => ({
+    ...transaction,
+    type: transaction.type || (transaction.title === "Bill payment" ? "bill" : "person"),
+  }));
+  return { ...base, ...clean, transactions };
+}
+
 const DemoContext = createContext(null);
 
 export function DemoProvider({ children }) {
-  // The seed is the first render on both server and client, so hydration matches.
-  // Saved data is merged in after mount.
   const [state, setState] = useState(initialState);
-  // `hydrated` lets a screen wait for localStorage instead of rendering a
-  // stale seed (which used to make new receipts look "not found").
   const [hydrated, setHydrated] = useState(false);
+
   const loaded = useRef(false);
   const cloudReady = useRef(false);
   const remoteUpdate = useRef(false);
-  const lastCloudUpdatedAt = useRef(null);
+  const lastCloudSnapshot = useRef("");
+  const savingRef = useRef(false);
+  const needsResaveRef = useRef(false);
+  const saveTimerRef = useRef(null);
+  const lastLocalMutationAtRef = useRef(0);
+
+  const latestStateRef = useRef(state);
+  latestStateRef.current = state;
+
+  const markLocalMutation = useCallback(() => {
+    lastLocalMutationAtRef.current = Date.now();
+  }, []);
+
+  const flushCloudSave = useCallback(async (overrideState = null) => {
+    if (!loaded.current || !cloudReady.current || !isSupabaseConfigured) return;
+
+    if (saveTimerRef.current) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+
+    if (overrideState) {
+      latestStateRef.current = overrideState;
+    }
+
+    if (savingRef.current) {
+      needsResaveRef.current = true;
+      return;
+    }
+
+    const current = latestStateRef.current;
+    if (!current) return;
+
+    const snapshot = JSON.stringify(current);
+    if (snapshot === lastCloudSnapshot.current) return;
+
+    savingRef.current = true;
+    needsResaveRef.current = false;
+    lastCloudSnapshot.current = snapshot;
+
+    try {
+      const { error } = await supabase.from("app_state").upsert({
+        id: "main",
+        data: {
+          ...current,
+          _sync: {
+            clientId: CLIENT_ID,
+            ts: Date.now(),
+          },
+        },
+        updated_at: new Date().toISOString(),
+      });
+
+      if (error) {
+        console.error("Supabase save failed:", error.message);
+        lastCloudSnapshot.current = "";
+      }
+    } finally {
+      savingRef.current = false;
+      if (needsResaveRef.current) {
+        needsResaveRef.current = false;
+        flushCloudSave();
+      }
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
+
     async function loadData() {
       let localState = initialState();
       try {
@@ -38,17 +122,15 @@ export function DemoProvider({ children }) {
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.transactions)) {
-            const transactions = parsed.transactions.map((transaction) => ({
-              ...transaction,
-              type: transaction.type || (transaction.title === "Bill payment" ? "bill" : "person"),
-            }));
-            localState = { ...initialState(), ...parsed, transactions };
+            localState = normalizeState(parsed);
+            latestStateRef.current = localState;
             setState(localState);
           }
         }
       } catch {
         /* corrupt storage: fall back to the seed */
       }
+
       loaded.current = true;
       setHydrated(true);
 
@@ -62,79 +144,139 @@ export function DemoProvider({ children }) {
         .select("data, updated_at")
         .eq("id", "main")
         .maybeSingle();
+
       if (cancelled) return;
+
       if (error) {
         console.error("Supabase load failed:", error.message);
         cloudReady.current = true;
         return;
       }
+
       if (data?.data && Array.isArray(data.data.transactions)) {
-        lastCloudUpdatedAt.current = data.updated_at;
-        remoteUpdate.current = true;
-        setState({ ...initialState(), ...data.data });
+        if (lastLocalMutationAtRef.current === 0) {
+          const normalized = normalizeState(data.data);
+          lastCloudSnapshot.current = JSON.stringify(normalized);
+          remoteUpdate.current = true;
+          latestStateRef.current = normalized;
+          setState(normalized);
+        }
       } else {
         const { error: insertError } = await supabase.from("app_state").upsert({
           id: "main",
-          data: localState,
+          data: {
+            ...localState,
+            _sync: {
+              clientId: CLIENT_ID,
+              ts: Date.now(),
+            },
+          },
           updated_at: new Date().toISOString(),
         });
-        if (insertError) console.error("Supabase initial save failed:", insertError.message);
+        if (insertError) {
+          console.error("Supabase initial save failed:", insertError.message);
+        } else {
+          lastCloudSnapshot.current = JSON.stringify(localState);
+        }
       }
+
       cloudReady.current = true;
     }
+
     loadData();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
     if (!loaded.current) return;
+
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       /* storage full or blocked */
     }
+
     if (remoteUpdate.current) {
       remoteUpdate.current = false;
       return;
     }
+
     if (!isSupabaseConfigured || !cloudReady.current) return;
-    const timeout = window.setTimeout(async () => {
-      const updatedAt = new Date().toISOString();
-      const { error } = await supabase.from("app_state").upsert({
-        id: "main",
-        data: state,
-        updated_at: updatedAt,
-      });
-      if (error) console.error("Supabase save failed:", error.message);
-      else lastCloudUpdatedAt.current = updatedAt;
-    }, 450);
-    return () => window.clearTimeout(timeout);
-  }, [state]);
+
+    const snapshot = JSON.stringify(state);
+    if (snapshot === lastCloudSnapshot.current) return;
+
+    if (saveTimerRef.current) {
+      window.clearTimeout(saveTimerRef.current);
+    }
+
+    saveTimerRef.current = window.setTimeout(() => {
+      saveTimerRef.current = null;
+      flushCloudSave(state);
+    }, 350);
+
+    return () => {
+      if (saveTimerRef.current) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+    };
+  }, [state, flushCloudSave]);
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     let active = true;
-    const applyRemote = async () => {
-      const { data, error } = await supabase
-        .from("app_state")
-        .select("data, updated_at")
-        .eq("id", "main")
-        .maybeSingle();
-      if (!active || error || !data?.data) return;
-      if (data.updated_at && data.updated_at !== lastCloudUpdatedAt.current) {
-        lastCloudUpdatedAt.current = data.updated_at;
+
+    const applyRemote = async (payload) => {
+      if (!active) return;
+
+      // Never overwrite while saving or right after a local edit.
+      if (savingRef.current || needsResaveRef.current) return;
+      if (Date.now() - lastLocalMutationAtRef.current < 2500) return;
+
+      let remoteData = payload?.new?.data;
+      if (!remoteData || typeof remoteData !== "object") {
+        const { data, error } = await supabase
+          .from("app_state")
+          .select("data, updated_at")
+          .eq("id", "main")
+          .maybeSingle();
+
+        if (!active || error || !data?.data) return;
+        remoteData = data.data;
+      }
+
+      // Ignore echoes triggered by this same tab/client.
+      if (remoteData?._sync?.clientId === CLIENT_ID) return;
+
+      if (savingRef.current || needsResaveRef.current) return;
+      if (Date.now() - lastLocalMutationAtRef.current < 2500) return;
+
+      if (!Array.isArray(remoteData.transactions)) return;
+
+      const normalized = normalizeState(remoteData);
+      const snapshot = JSON.stringify(normalized);
+      if (snapshot !== lastCloudSnapshot.current) {
+        lastCloudSnapshot.current = snapshot;
         remoteUpdate.current = true;
-        setState({ ...initialState(), ...data.data });
+        latestStateRef.current = normalized;
+        setState(normalized);
       }
     };
+
     const channel = supabase
       .channel("app-state-live")
-      .on("postgres_changes", { event: "*", schema: "public", table: "app_state", filter: "id=eq.main" }, applyRemote)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "app_state", filter: "id=eq.main" },
+        applyRemote
+      )
       .subscribe();
-    const interval = window.setInterval(applyRemote, 5000);
+
     return () => {
       active = false;
-      window.clearInterval(interval);
       supabase.removeChannel(channel);
     };
   }, []);
@@ -143,7 +285,8 @@ export function DemoProvider({ children }) {
     ({ contactId, amount, note = "", accountLast4 = "" }) => {
       const value = Math.round(Number(amount) * 100) / 100;
       if (!value || value <= 0) return { ok: false, reason: "Enter a valid amount" };
-      if (value > state.balance) return { ok: false, reason: "Insufficient balance" };
+      if (value > latestStateRef.current.balance) return { ok: false, reason: "Insufficient balance" };
+      markLocalMutation();
       const transaction = {
         id: "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
         contactId,
@@ -166,156 +309,189 @@ export function DemoProvider({ children }) {
       }));
       return { ok: true, transaction };
     },
-    [state.balance]
+    [markLocalMutation]
   );
 
-  const addMessage = useCallback((contactId, text) => {
-    const trimmed = String(text || "").trim();
-    if (!trimmed) return;
-    setState((prev) => ({
-      ...prev,
-      messages: [
-        ...prev.messages,
-        {
-          id: "m" + Date.now().toString(36),
-          contactId,
-          text: trimmed,
-          dateISO: nowISO(),
-          direction: "out",
-        },
-      ],
-    }));
-  }, []);
-
-  const addContact = useCallback((contact) => {
-    setState((prev) => {
-      if (prev.contacts.some((c) => c.id === contact.id)) return prev;
-      return { ...prev, contacts: [...prev.contacts, contact] };
-    });
-  }, []);
-
-  // Keeps the contact id stable, so every transaction stays linked.
-  const updateContact = useCallback((id, patch) => {
-    setState((prev) => ({
-      ...prev,
-      contacts: prev.contacts.map((contact) =>
-        contact.id === id ? { ...contact, ...patch } : contact
-      ),
-    }));
-  }, []);
-
-  const deleteContact = useCallback((id) => {
-    setState((prev) => ({
-      ...prev,
-      contacts: prev.contacts.filter((contact) => contact.id !== id),
-    }));
-  }, []);
-
-  // Custom demo transactions added from Settings. `applyToBalance` is opt-in so
-  // backdated entries never move the demo balance by surprise.
-  const addTransaction = useCallback((transaction, { applyToBalance = false } = {}) => {
-    const value = Math.round(Number(transaction.amount) * 100) / 100;
-    if (!value || value <= 0) return { ok: false, reason: "Enter a valid amount" };
-    const record = {
-      ...transaction,
-      id: transaction.id || `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
-      amount: value,
-      status: "Completed",
-      custom: true,
-      bankLast4: transaction.bankLast4 || "3212",
-      demoTxnId: transaction.demoTxnId || makeDemoTxnId(),
-      referenceId: transaction.referenceId || makeReferenceId(),
-    };
-    setState((prev) => ({
-      ...prev,
-      balance:
-        applyToBalance && transaction.direction === "out"
-          ? Math.round((prev.balance - value) * 100) / 100
-          : prev.balance,
-      transactions: [...prev.transactions, record],
-    }));
-    return { ok: true, transaction: record };
-  }, []);
-
-  // Bulk add (quick generator / pasted list / CSV). One state update, one
-  // optional balance adjustment, full receipt data on every record.
-  const addTransactions = useCallback((list, { applyToBalance = false } = {}) => {
-    const stamp = Date.now().toString(36);
-    const records = list
-      .map((item, index) => {
-        const value = Math.round(Number(item.amount) * 100) / 100;
-        if (!value || value <= 0) return null;
-        return {
-          ...item,
-          id: item.id || `t${stamp}${index}${Math.random().toString(36).slice(2, 4)}`,
-          amount: value,
-          direction: item.direction === "in" ? "in" : "out",
-          type: item.type || "person",
-          title: item.title || (item.direction === "in" ? "Received" : "Paid"),
-          status: "Completed",
-          custom: true,
-          bankLast4: item.bankLast4 || "3212",
-          demoTxnId: item.demoTxnId || makeDemoTxnId(),
-          referenceId: item.referenceId || makeReferenceId(),
-        };
-      })
-      .filter(Boolean);
-
-    if (!records.length) return [];
-
-    setState((prev) => {
-      const delta = records.reduce(
-        (sum, record) => sum + (record.direction === "in" ? record.amount : -record.amount),
-        0
-      );
-      return {
+  const addMessage = useCallback(
+    (contactId, text) => {
+      const trimmed = String(text || "").trim();
+      if (!trimmed) return;
+      markLocalMutation();
+      setState((prev) => ({
         ...prev,
-        balance: applyToBalance ? Math.round((prev.balance + delta) * 100) / 100 : prev.balance,
-        transactions: [...prev.transactions, ...records],
+        messages: [
+          ...prev.messages,
+          {
+            id: "m" + Date.now().toString(36),
+            contactId,
+            text: trimmed,
+            dateISO: nowISO(),
+            direction: "out",
+          },
+        ],
+      }));
+    },
+    [markLocalMutation]
+  );
+
+  const addContact = useCallback(
+    (contact) => {
+      markLocalMutation();
+      setState((prev) => {
+        if (prev.contacts.some((c) => c.id === contact.id)) return prev;
+        return { ...prev, contacts: [...prev.contacts, contact] };
+      });
+    },
+    [markLocalMutation]
+  );
+
+  const updateContact = useCallback(
+    (id, patch) => {
+      markLocalMutation();
+      setState((prev) => ({
+        ...prev,
+        contacts: prev.contacts.map((contact) =>
+          contact.id === id ? { ...contact, ...patch } : contact
+        ),
+      }));
+    },
+    [markLocalMutation]
+  );
+
+  const deleteContact = useCallback(
+    (id) => {
+      markLocalMutation();
+      setState((prev) => ({
+        ...prev,
+        contacts: prev.contacts.filter((contact) => contact.id !== id),
+      }));
+    },
+    [markLocalMutation]
+  );
+
+  const addTransaction = useCallback(
+    (transaction, { applyToBalance = false } = {}) => {
+      const value = Math.round(Number(transaction.amount) * 100) / 100;
+      if (!value || value <= 0) return { ok: false, reason: "Enter a valid amount" };
+      markLocalMutation();
+      const record = {
+        ...transaction,
+        id: transaction.id || `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
+        amount: value,
+        status: "Completed",
+        custom: true,
+        bankLast4: transaction.bankLast4 || "3212",
+        demoTxnId: transaction.demoTxnId || makeDemoTxnId(),
+        referenceId: transaction.referenceId || makeReferenceId(),
       };
-    });
-    return records;
-  }, []);
+      setState((prev) => ({
+        ...prev,
+        balance:
+          applyToBalance && transaction.direction === "out"
+            ? Math.round((prev.balance - value) * 100) / 100
+            : prev.balance,
+        transactions: [...prev.transactions, record],
+      }));
+      return { ok: true, transaction: record };
+    },
+    [markLocalMutation]
+  );
 
-  const deleteTransactions = useCallback((ids) => {
-    const wanted = new Set(ids);
-    setState((prev) => ({
-      ...prev,
-      transactions: prev.transactions.filter((transaction) => !wanted.has(transaction.id)),
-    }));
-  }, []);
+  const addTransactions = useCallback(
+    (list, { applyToBalance = false } = {}) => {
+      const stamp = Date.now().toString(36);
+      const records = list
+        .map((item, index) => {
+          const value = Math.round(Number(item.amount) * 100) / 100;
+          if (!value || value <= 0) return null;
+          return {
+            ...item,
+            id: item.id || `t${stamp}${index}${Math.random().toString(36).slice(2, 4)}`,
+            amount: value,
+            direction: item.direction === "in" ? "in" : "out",
+            type: item.type || "person",
+            title: item.title || (item.direction === "in" ? "Received" : "Paid"),
+            status: "Completed",
+            custom: true,
+            bankLast4: item.bankLast4 || "3212",
+            demoTxnId: item.demoTxnId || makeDemoTxnId(),
+            referenceId: item.referenceId || makeReferenceId(),
+          };
+        })
+        .filter(Boolean);
 
-  const updateTransaction = useCallback((id, patch) => {
-    setState((prev) => ({
-      ...prev,
-      transactions: prev.transactions.map((transaction) =>
-        transaction.id === id ? { ...transaction, ...patch } : transaction
-      ),
-    }));
-  }, []);
+      if (!records.length) return [];
 
-  const deleteTransaction = useCallback((id) => {
-    setState((prev) => ({
-      ...prev,
-      transactions: prev.transactions.filter((transaction) => transaction.id !== id),
-    }));
-  }, []);
+      markLocalMutation();
+      setState((prev) => {
+        const delta = records.reduce(
+          (sum, record) => sum + (record.direction === "in" ? record.amount : -record.amount),
+          0
+        );
+        return {
+          ...prev,
+          balance: applyToBalance ? Math.round((prev.balance + delta) * 100) / 100 : prev.balance,
+          transactions: [...prev.transactions, ...records],
+        };
+      });
+      return records;
+    },
+    [markLocalMutation]
+  );
+
+  const deleteTransactions = useCallback(
+    (ids) => {
+      markLocalMutation();
+      const wanted = new Set(ids);
+      setState((prev) => ({
+        ...prev,
+        transactions: prev.transactions.filter((transaction) => !wanted.has(transaction.id)),
+      }));
+    },
+    [markLocalMutation]
+  );
+
+  const updateTransaction = useCallback(
+    (id, patch) => {
+      markLocalMutation();
+      setState((prev) => ({
+        ...prev,
+        transactions: prev.transactions.map((transaction) =>
+          transaction.id === id ? { ...transaction, ...patch } : transaction
+        ),
+      }));
+    },
+    [markLocalMutation]
+  );
+
+  const deleteTransaction = useCallback(
+    (id) => {
+      markLocalMutation();
+      setState((prev) => ({
+        ...prev,
+        transactions: prev.transactions.filter((transaction) => transaction.id !== id),
+      }));
+    },
+    [markLocalMutation]
+  );
 
   const deleteCustomTransactions = useCallback(() => {
+    markLocalMutation();
     setState((prev) => ({
       ...prev,
       transactions: prev.transactions.filter((transaction) => !transaction.custom),
     }));
-  }, []);
+  }, [markLocalMutation]);
 
   const reset = useCallback(() => {
+    markLocalMutation();
     try {
       window.localStorage.removeItem(STORAGE_KEY);
     } catch {
       /* ignore */
     }
     setState(initialState());
-  }, []);
+  }, [markLocalMutation]);
 
   const value = useMemo(
     () => ({
