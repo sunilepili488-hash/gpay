@@ -10,7 +10,15 @@ import FontPicker from "./FontPicker";
 import { useCustomize } from "@/lib/demo/customize";
 
 export default function AppearanceControls() {
-  const { layout, setLayout, beginLayoutDraft, saveLayout, discardLayoutDraft, endLayoutDraft, hasPendingLayout } = useCustomize();
+  const {
+    layout,
+    setLayout,
+    beginLayoutDraft,
+    saveLayout,
+    discardLayoutDraft,
+    endLayoutDraft,
+    hasPendingLayout,
+  } = useCustomize();
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -18,10 +26,17 @@ export default function AppearanceControls() {
     return () => endLayoutDraft();
   }, [beginLayoutDraft, endLayoutDraft]);
 
+  useEffect(() => {
+    if (hasPendingLayout && saved) {
+      setSaved(false);
+    }
+  }, [hasPendingLayout, saved]);
+
   const handleSave = () => {
     saveLayout();
     setSaved(true);
   };
+
   const handleDiscard = () => {
     discardLayoutDraft();
     setSaved(false);
@@ -37,7 +52,9 @@ export default function AppearanceControls() {
       <YouControls />
 
       <section>
-        <h2 className="mt-6 text-[13px] font-medium uppercase tracking-wide text-[#5F6368]">Fonts</h2>
+        <h2 className="mt-6 text-[13px] font-medium uppercase tracking-wide text-[#5F6368]">
+          Fonts
+        </h2>
         <p className="mt-1 text-[12px] leading-snug text-[#5F6368]">
           App font applies everywhere. Every element also has its own font picker.
         </p>
@@ -69,7 +86,9 @@ export default function AppearanceControls() {
           </button>
         </div>
         {saved && !hasPendingLayout && (
-          <p className="mt-1 text-center text-[12px] font-medium text-[#137333]">Saved successfully. Changes are syncing to your connected devices.</p>
+          <p className="mt-1 text-center text-[12px] font-medium text-[#137333]">
+            Saved! Changes applied immediately.
+          </p>
         )}
       </div>
     </div>
