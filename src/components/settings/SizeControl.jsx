@@ -23,15 +23,15 @@ export default function SizeControl({
   }, [value]);
 
   const commitValue = () => {
-    if (!dragging.current) return;
-
     dragging.current = false;
-    onChange(localValue);
   };
 
+  // Update the draft immediately on every slider movement. The control keeps
+  // its exact dragged value instead of waiting for pointer-up to notify React.
   const updateValue = (nextValue) => {
     const next = Math.min(max, Math.max(min, Number(nextValue)));
     setLocalValue(next);
+    onChange(next);
   };
 
   const changeByStep = (amount) => {
