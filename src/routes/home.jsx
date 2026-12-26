@@ -1,4 +1,4 @@
-```jsx
+jsx
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import HomeBanner from "@/components/home/HomeBanner";
@@ -105,4 +105,3 @@ function HomePage() {
     </div>
   );
 }
-```
