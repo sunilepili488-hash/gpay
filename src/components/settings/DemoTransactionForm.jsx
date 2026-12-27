@@ -1,13 +1,14 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { ImageUp, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Eye, ImageUp, Plus, Trash2 } from "lucide-react";
 import { useDemo } from "@/lib/demo/store";
 import { useCustomize } from "@/lib/demo/customize";
 import { DEMO_TODAY } from "@/lib/demo/data";
 import { parseISO } from "@/lib/demo/format";
 import { demoToast } from "@/lib/demo/toast";
 import { fileToPngDataUrl } from "@/lib/demo/image";
+import { ReceiptSvg } from "@/components/receipt/EditableReceiptSvg";
 
 const MONTHS = [
   "January",
@@ -31,7 +32,39 @@ const TYPES = [
   { id: "recharge", label: "Recharge" },
 ];
 
+const EMPTY_RECEIPT_DATA = {
+  avatarText: "",
+  avatarUrl: "",
+  toTitle: "",
+  currency: "₹",
+  status: "",
+  dateTime: "",
+  bankHeader: "",
+  bankLogoUrl: "",
+  upiTxnLabel: "",
+  upiTxnId: "",
+  toAccountLabel: "",
+  toUpiText: "",
+  fromAccountLabel: "",
+  fromUpiText: "",
+  googleTxnLabel: "",
+  googleTxnId: "",
+  footerLine1: "",
+  footerLine2: "",
+  footerLogoUrl: "",
+};
+
 const pad = (value) => String(value).padStart(2, "0");
+
+function formatPreviewDate(day, month, year, timeStr) {
+  const mIdx = Number(month) - 1;
+  const monthShort = (MONTHS[mIdx] || "Nov").slice(0, 3);
+  const [hhRaw = "12", mmRaw = "00"] = String(timeStr || "12:00").split(":");
+  const hh = Number(hhRaw);
+  const ampm = hh >= 12 ? "pm" : "am";
+  const h12 = hh % 12 || 12;
+  return `${day || 1} ${monthShort} ${year || DEMO_TODAY.y}, ${h12}:${pad(mmRaw)} ${ampm}`;
+}
 
 function initialForm(transaction, contacts) {
   if (!transaction) {
@@ -45,9 +78,10 @@ function initialForm(transaction, contacts) {
       year: String(DEMO_TODAY.y),
       time: "12:00",
       note: "",
-      color: "#3F51B5",
+      color: "#C2175B",
       extraRows: [],
       receiptImage: "",
+      receiptData: { ...EMPTY_RECEIPT_DATA },
     };
   }
   const contact = contacts.find((item) => item.id === transaction.contactId);
@@ -62,20 +96,74 @@ function initialForm(transaction, contacts) {
     year: String(date.y),
     time: `${pad(date.hh)}:${pad(date.mm)}`,
     note: transaction.note || "",
-    color: contact?.color || "#3F51B5",
+    color: contact?.color || "#C2175B",
     extraRows: Array.isArray(transaction.extraRows) ? transaction.extraRows : [],
     receiptImage: transaction.receiptImage || "",
+    receiptData: { ...EMPTY_RECEIPT_DATA, ...(transaction.receiptData || {}) },
   };
 }
 
 export default function DemoTransactionForm({ transaction = null, onDone }) {
   const { contacts, addContact, addTransaction, updateTransaction } = useDemo();
-  const { layout } = useCustomize();
+  const { layout, profile, appName } = useCustomize();
   const navigate = useNavigate();
   const [form, setForm] = useState(() => initialForm(transaction, contacts));
+  const [showSvgEditor, setShowSvgEditor] = useState(true);
+  const [showPreview, setShowPreview] = useState(false);
+
   const set = (patch) => setForm((prev) => ({ ...prev, ...patch }));
+  const setReceiptField = (key, value) =>
+    setForm((prev) => ({
+      ...prev,
+      receiptData: { ...(prev.receiptData || EMPTY_RECEIPT_DATA), [key]: value },
+    }));
 
   const rows = form.extraRows || [];
+  const rd = form.receiptData || EMPTY_RECEIPT_DATA;
+
+  const previewData = useMemo(() => {
+    const isIn = form.direction === "in";
+    const name = form.name.trim() || "Mom";
+    const appLabel = appName || "Google Pay";
+    const contactUpi = `${name.toLowerCase().replace(/[^a-z0-9]/g, "") || "user"}@okicici`;
+    const myUpi = profile?.upiId || "alexmercer@okicici";
+
+    return {
+      avatarText: rd.avatarText || name.charAt(0).toUpperCase(),
+      avatarBg: form.color || "#C2175B",
+      avatarUrl: rd.avatarUrl || "",
+      toTitle: rd.toTitle || `${isIn ? "From" : "To"} ${name}`,
+      currency: rd.currency || "₹",
+      amount: form.amount || "1000",
+      status: rd.status || "Completed",
+      dateTime: rd.dateTime || formatPreviewDate(form.day, form.month, form.year, form.time),
+      bankHeader: rd.bankHeader || "ICICI Bank •••• 2020",
+      bankLogoUrl: rd.bankLogoUrl || "",
+      upiTxnLabel: rd.upiTxnLabel || "UPI transaction ID",
+      upiTxnId: rd.upiTxnId || transaction?.referenceId || "114287233868",
+      toAccountLabel: rd.toAccountLabel || (isIn ? `To: ${profile?.name || "Your Bank"} •••• 3212` : `To: ${name}`),
+      toUpiText: rd.toUpiText || `${appLabel} • ${isIn ? myUpi : contactUpi}`,
+      fromAccountLabel: rd.fromAccountLabel || (isIn ? `From: ${name}` : "From: ICICI Bank •••• 2090"),
+      fromUpiText: rd.fromUpiText || `${appLabel} • ${isIn ? contactUpi : myUpi}`,
+      googleTxnLabel: rd.googleTxnLabel || "Google transaction ID",
+      googleTxnId: rd.googleTxnId || transaction?.demoTxnId || "CICAgUihmcn3Dg",
+      footerLine1: rd.footerLine1 || "Payments may take up to 3 working days to be reflected",
+      footerLine2: rd.footerLine2 || "in your account",
+      footerLogoUrl: rd.footerLogoUrl || "",
+    };
+  }, [form, rd, appName, profile, transaction]);
+
+  const uploadSvgAsset = (key) => async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const dataUrl = await fileToPngDataUrl(file, 256);
+      setReceiptField(key, dataUrl);
+    } catch {
+      demoToast("Could not upload image");
+    }
+  };
 
   // Each transaction owns its own receipt artwork. It is stored on the
   // transaction record, never on the contact/global receipt settings.
@@ -110,6 +198,7 @@ export default function DemoTransactionForm({ transaction = null, onDone }) {
       demoToast(error.message || "Could not upload this receipt image");
     }
   };
+
   const addRow = () => {
     if (rows.length >= 6) return;
     set({ extraRows: [...rows, { id: `r${Date.now().toString(36)}`, label: "", value: "" }] });
@@ -118,8 +207,7 @@ export default function DemoTransactionForm({ transaction = null, onDone }) {
     set({ extraRows: rows.map((row) => (row.id === id ? { ...row, ...patch } : row)) });
   const removeRow = (id) => set({ extraRows: rows.filter((row) => row.id !== id) });
 
-  const openReceipt = (id) =>
-    navigate({ to: "/receipt/$id", params: { id } });
+  const openReceipt = (id) => navigate({ to: "/receipt/$id", params: { id } });
 
   const receiptToast = (id) =>
     toast.success("Receipt generated", {
@@ -152,6 +240,17 @@ export default function DemoTransactionForm({ transaction = null, onDone }) {
       addContact({ id: contactId, name, phone: "+91 00000 00000", color: form.color });
     }
 
+    // Keep only non-empty custom SVG receipt fields so defaults work automatically.
+    const cleanReceiptData = {};
+    Object.entries(rd).forEach(([key, val]) => {
+      if (typeof val === "string" && val.trim() !== "") {
+        cleanReceiptData[key] = key.endsWith("Url") ? val : val.trim();
+      }
+    });
+    if (form.color) {
+      cleanReceiptData.avatarBg = form.color;
+    }
+
     const payload = {
       contactId,
       amount,
@@ -163,6 +262,7 @@ export default function DemoTransactionForm({ transaction = null, onDone }) {
       note: form.note,
       extraRows: rows.filter((row) => row.label.trim() || row.value.trim()),
       receiptImage: form.receiptImage || "",
+      receiptData: cleanReceiptData,
     };
 
     if (transaction) {
@@ -192,7 +292,7 @@ export default function DemoTransactionForm({ transaction = null, onDone }) {
           value={form.name}
           maxLength={40}
           onChange={(event) => set({ name: event.target.value })}
-          placeholder="xyz"
+          placeholder="Mom"
           className="mt-1 h-11 w-full rounded-[12px] border border-[#C4C7C5] px-3 text-[15px] outline-none focus:border-[#0B57D0]"
         />
       </label>
@@ -203,7 +303,7 @@ export default function DemoTransactionForm({ transaction = null, onDone }) {
           value={form.amount}
           inputMode="decimal"
           onChange={(event) => set({ amount: event.target.value.replace(/[^\d.]/g, "") })}
-          placeholder="100"
+          placeholder="200"
           className="mt-1 h-11 w-full rounded-[12px] border border-[#C4C7C5] px-3 text-[15px] outline-none focus:border-[#0B57D0]"
         />
       </label>
@@ -316,20 +416,202 @@ export default function DemoTransactionForm({ transaction = null, onDone }) {
         />
       </label>
 
+      {/* Editable SVG Receipt Fields */}
+      <div className="mt-4 rounded-[14px] border border-[#DADCE0] bg-[#FAFBFD] p-3">
+        <button
+          type="button"
+          onClick={() => setShowSvgEditor((v) => !v)}
+          className="flex w-full items-center justify-between text-left"
+        >
+          <div>
+            <p className="text-[14px] font-medium text-[#1F1F1F]">Edit SVG Receipt Text &amp; Logos</p>
+            <p className="text-[11px] text-[#5F6368]">
+              Leave any box empty to auto-fill from Name, Amount &amp; Date above.
+            </p>
+          </div>
+          {showSvgEditor ? (
+            <ChevronUp size={18} className="shrink-0 text-[#5F6368]" />
+          ) : (
+            <ChevronDown size={18} className="shrink-0 text-[#5F6368]" />
+          )}
+        </button>
+
+        {showSvgEditor ? (
+          <div className="mt-3 space-y-2.5 border-t border-[#E5E7EB] pt-3">
+            <div className="grid grid-cols-2 gap-2">
+              <SmallField
+                label="Recipient Title"
+                placeholder={`To ${form.name || "Mom"}`}
+                value={rd.toTitle}
+                onChange={(v) => setReceiptField("toTitle", v)}
+              />
+              <SmallField
+                label="Status"
+                placeholder="Completed"
+                value={rd.status}
+                onChange={(v) => setReceiptField("status", v)}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <SmallField
+                label="Custom Date & Time"
+                placeholder={previewData.dateTime}
+                value={rd.dateTime}
+                onChange={(v) => setReceiptField("dateTime", v)}
+              />
+              <SmallField
+                label="Avatar Letter"
+                placeholder={previewData.avatarText}
+                value={rd.avatarText}
+                onChange={(v) => setReceiptField("avatarText", v.slice(0, 2))}
+              />
+            </div>
+
+            <SmallField
+              label="Bank Header"
+              placeholder="ICICI Bank •••• 2020"
+              value={rd.bankHeader}
+              onChange={(v) => setReceiptField("bankHeader", v)}
+            />
+
+            <div className="grid grid-cols-2 gap-2">
+              <SmallField
+                label="UPI Txn Label"
+                placeholder="UPI transaction ID"
+                value={rd.upiTxnLabel}
+                onChange={(v) => setReceiptField("upiTxnLabel", v)}
+              />
+              <SmallField
+                label="UPI Txn ID"
+                placeholder="114287233868"
+                value={rd.upiTxnId}
+                onChange={(v) => setReceiptField("upiTxnId", v)}
+              />
+            </div>
+
+            <SmallField
+              label="To Account"
+              placeholder="To: SBI Bank •••• 3212"
+              value={rd.toAccountLabel}
+              onChange={(v) => setReceiptField("toAccountLabel", v)}
+            />
+            <SmallField
+              label="To UPI Line"
+              placeholder="Google Pay • alexmercer@okicici"
+              value={rd.toUpiText}
+              onChange={(v) => setReceiptField("toUpiText", v)}
+            />
+
+            <SmallField
+              label="From Account"
+              placeholder="From: ICICI Bank •••• 2090"
+              value={rd.fromAccountLabel}
+              onChange={(v) => setReceiptField("fromAccountLabel", v)}
+            />
+            <SmallField
+              label="From UPI Line"
+              placeholder="Google Pay • alexmercer@okicici"
+              value={rd.fromUpiText}
+              onChange={(v) => setReceiptField("fromUpiText", v)}
+            />
+
+            <div className="grid grid-cols-2 gap-2">
+              <SmallField
+                label="Google Txn Label"
+                placeholder="Google transaction ID"
+                value={rd.googleTxnLabel}
+                onChange={(v) => setReceiptField("googleTxnLabel", v)}
+              />
+              <SmallField
+                label="Google Txn ID"
+                placeholder="CICAgUihmcn3Dg"
+                value={rd.googleTxnId}
+                onChange={(v) => setReceiptField("googleTxnId", v)}
+              />
+            </div>
+
+            <SmallField
+              label="Footer Line 1"
+              placeholder="Payments may take up to 3 working days to be reflected"
+              value={rd.footerLine1}
+              onChange={(v) => setReceiptField("footerLine1", v)}
+            />
+            <SmallField
+              label="Footer Line 2"
+              placeholder="in your account"
+              value={rd.footerLine2}
+              onChange={(v) => setReceiptField("footerLine2", v)}
+            />
+
+            {/* Logo / Photo Uploads */}
+            <div className="grid grid-cols-3 gap-2 pt-1">
+              <MiniUpload
+                label={rd.avatarUrl ? "Change Avatar" : "Avatar Photo"}
+                hasValue={Boolean(rd.avatarUrl)}
+                onChange={uploadSvgAsset("avatarUrl")}
+                onClear={() => setReceiptField("avatarUrl", "")}
+              />
+              <MiniUpload
+                label={rd.bankLogoUrl ? "Change Bank" : "Bank Logo"}
+                hasValue={Boolean(rd.bankLogoUrl)}
+                onChange={uploadSvgAsset("bankLogoUrl")}
+                onClear={() => setReceiptField("bankLogoUrl", "")}
+              />
+              <MiniUpload
+                label={rd.footerLogoUrl ? "Change UPI" : "UPI Logo"}
+                hasValue={Boolean(rd.footerLogoUrl)}
+                onChange={uploadSvgAsset("footerLogoUrl")}
+                onClear={() => setReceiptField("footerLogoUrl", "")}
+              />
+            </div>
+
+            {/* Live Preview Toggle */}
+            <button
+              type="button"
+              onClick={() => setShowPreview((v) => !v)}
+              className="press mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-[10px] border border-[#0B57D0] bg-white text-[13px] font-medium text-[#0B57D0]"
+            >
+              <Eye size={15} />
+              {showPreview ? "Hide Receipt Preview" : "Show Live Receipt Preview"}
+            </button>
+
+            {showPreview ? (
+              <div className="mt-2 flex justify-center">
+                <ReceiptSvg data={previewData} />
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      {/* Optional Static Image Override */}
       <div className="mt-4 rounded-[14px] border border-[#DADCE0] p-3">
-        <p className="text-[13px] font-medium text-[#202124]">This transaction's receipt image</p>
-        <p className="mt-1 text-[12px] text-[#5F6368]">Upload a separate SVG or image for this transaction only. Other transactions will keep their own designs.</p>
+        <p className="text-[13px] font-medium text-[#202124]">Custom static receipt image (optional)</p>
+        <p className="mt-1 text-[12px] text-[#5F6368]">
+          Only upload if you want a static image instead of the editable SVG receipt above.
+        </p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <label className="press flex h-10 cursor-pointer items-center gap-2 rounded-full border border-[#C4C7C5] bg-white px-3 text-[13px] text-[#1F1F1F]">
             <ImageUp size={15} className="text-[#0B57D0]" />
             {form.receiptImage ? "Change image / SVG" : "Upload image / SVG"}
-            <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" onChange={uploadTransactionReceipt} className="hidden" />
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
+              onChange={uploadTransactionReceipt}
+              className="hidden"
+            />
           </label>
           {form.receiptImage ? (
-            <button type="button" onClick={() => set({ receiptImage: "" })} className="press h-10 rounded-full border border-[#C4C7C5] px-3 text-[13px] text-[#B3261E]">Remove</button>
+            <button
+              type="button"
+              onClick={() => set({ receiptImage: "" })}
+              className="press h-10 rounded-full border border-[#C4C7C5] px-3 text-[13px] text-[#B3261E]"
+            >
+              Remove
+            </button>
           ) : null}
         </div>
-        {form.receiptImage ? <p className="mt-2 text-[11px] text-[#137333]">A custom design is attached to this transaction. The receipt will still show DEMO.</p> : null}
       </div>
 
       <div className="mt-3">
@@ -388,6 +670,41 @@ export default function DemoTransactionForm({ transaction = null, onDone }) {
           Save transaction
         </button>
       </div>
+    </div>
+  );
+}
+
+function SmallField({ label, value, placeholder, onChange }) {
+  return (
+    <label className="block">
+      <span className="text-[11px] text-[#5F6368]">{label}</span>
+      <input
+        type="text"
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+        className="mt-0.5 h-9 w-full rounded-[10px] border border-[#C4C7C5] bg-white px-2.5 text-[13px] text-[#1F1F1F] outline-none focus:border-[#0B57D0]"
+      />
+    </label>
+  );
+}
+
+function MiniUpload({ label, hasValue, onChange, onClear }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="press flex h-9 cursor-pointer items-center justify-center rounded-[10px] border border-[#C4C7C5] bg-white px-1.5 text-center text-[11px] font-medium text-[#0B57D0]">
+        {label}
+        <input type="file" accept="image/*" onChange={onChange} className="hidden" />
+      </label>
+      {hasValue ? (
+        <button
+          type="button"
+          onClick={onClear}
+          className="text-[10px] font-medium text-[#B3261E]"
+        >
+          Remove
+        </button>
+      ) : null}
     </div>
   );
 }
