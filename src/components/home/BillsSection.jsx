@@ -83,6 +83,7 @@ export default function BillsSection() {
             onClick={() => demoToast()}
             size={size}
             iconSize={iconSize}
+            iconColor="#1F1F1F"
             labelSize={tileText(id).size || 13}
             labelWeight={tileText(id).weight || 400}
           />
