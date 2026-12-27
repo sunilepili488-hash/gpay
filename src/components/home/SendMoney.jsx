@@ -18,6 +18,12 @@ export default function SendMoney() {
 
   // The circle never grows past its grid column, so nothing overflows at 360px.
   const fluid = { width: circle, height: "auto", aspectRatio: "1 / 1", maxWidth: "100%" };
+  const labelStyle = {
+    fontSize: label,
+    width: circle,
+    maxWidth: "100%",
+    overflowWrap: "anywhere",
+  };
   const rowGap = Math.max(8, label - 3);
 
   return (
@@ -42,11 +48,11 @@ export default function SendMoney() {
                 size={circle}
                 letterSize={letter}
                 style={fluid}
-                className="border border-[#DADCE0]"
+                className="border-2 border-[#C4C7C5]"
               />
               <span
-                className="clamp-2 text-center leading-tight text-[#1F1F1F]"
-                style={{ fontSize: label }}
+                className="clamp-2 break-words text-center leading-tight text-[#1F1F1F]"
+                style={labelStyle}
               >
                 {contact.name}
               </span>
@@ -61,7 +67,7 @@ export default function SendMoney() {
           aria-expanded={expanded}
         >
           <span
-            className="grid place-items-center rounded-full border border-[#C4C7C5]"
+            className="grid place-items-center rounded-full border-2 border-[#C4C7C5]"
             style={fluid}
           >
             {expanded ? (
@@ -70,7 +76,10 @@ export default function SendMoney() {
               <ChevronDown size={Math.round(circle * 0.36)} className="text-[#0B57D0]" />
             )}
           </span>
-          <span className="text-center leading-tight text-[#1F1F1F]" style={{ fontSize: label }}>
+          <span
+            className="text-center leading-tight text-[#1F1F1F]"
+            style={labelStyle}
+          >
             More
           </span>
         </button>
