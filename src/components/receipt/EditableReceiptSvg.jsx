@@ -61,16 +61,16 @@ export function setGlobalUpiLogo(dataUrl, rawSvg = "") {
 
 export const DEFAULT_RECEIPT_DATA = {
   direction: "out",
-  avatarText: "M",
-  avatarBg: "#C2175B",
+  avatarText: "A",
+  avatarBg: "#5C6BC0",
   avatarUrl: "",
-  toTitle: "To Mom",
+  toTitle: "To Aryan Sagar",
   phone: "+91 ••••• •2300",
   currency: "₹",
-  amount: "1,100",
+  amount: "1,000",
   status: "Completed",
-  dateTime: "25 Dec 2026, 12:51 pm",
-  bankHeader: "State Bank of India 1820",
+  dateTime: "23 Nov 2026, 10:43 am",
+  bankHeader: "State Bank of India 1819",
   bankLogoUrl: "",
   upiTxnLabel: "UPI reference number",
   upiTxnId: "348365893493",
@@ -84,6 +84,10 @@ export const DEFAULT_RECEIPT_DATA = {
   footerLine2: "in your account",
   footerLogoUrl: "",
   // Sliders
+  topPadding: 20,
+  avatarSize: 60,
+  nameSize: 16,
+  nameGap: 24,
   statusWeight: 500,
   priceSize: 52,
   textSize: 14.5,
@@ -114,7 +118,6 @@ function wrapByWidth(text, fontSize, maxWidthPx) {
   const str = String(text || "").trim();
   if (!str) return [""];
 
-  // Add a soft split opportunity before "(" so "SAGAR(Kotak" wraps cleanly
   const normalized = str.replace(/(\S)\(/g, "$1 (");
   const words = normalized.split(/\s+/);
   const lines = [];
@@ -175,8 +178,20 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
 
   const effectiveUpiLogo = d.footerLogoUrl || globalUpiLogo;
 
+  const topPadding = Number(d.topPadding ?? 20);
+  const avatarSize = Number(d.avatarSize) || 60;
+  const avatarR = avatarSize / 2;
+  const avatarCy = topPadding + avatarR;
+  const avatarLetterSize = Math.round(avatarSize * 0.46);
+
+  const nameSize = Number(d.nameSize) || 16;
+  const nameGap = Number(d.nameGap ?? 24);
+  const nameY = avatarCy + avatarR + nameGap;
+
+  const hasPhone = Boolean(String(d.phone || "").trim());
+  const phoneY = nameY + 21;
+
   const statusWeight = Number(d.statusWeight) || 500;
-  // Slightly darker Completed & Date text
   const statusColor =
     statusWeight >= 600 ? "#0D0D0D" : statusWeight >= 500 ? "#161616" : "#2B2D2F";
   const priceSize = Number(d.priceSize) || 52;
@@ -186,18 +201,21 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
   const bankFontSize = Math.max(13, Math.min(20, Number((textSize + 1.5).toFixed(1))));
   const cardExtraHeight = Number(d.cardExtraHeight) || 0;
 
-  // Inner box width: text starts at x=34.5, box ends at x=376.5 -> 322px usable, keep 310px safe
+  const amountY = (hasPhone ? phoneY : nameY) + Math.round(priceSize * 0.96) + 18;
+
+  // Blue "Pay again" pill (only for Paid transactions, unresponsive)
+  const payBtnW = 112;
+  const payBtnH = 40;
+  const payBtnX = (393 - payBtnW) / 2;
+  const payBtnY = amountY + 24;
+
+  const statusY = isPaid ? payBtnY + payBtnH + 34 : amountY + 38;
+  const dividerY = statusY + 14.5;
+  const dateY = dividerY + 27.5;
+  const cardTopY = dateY + 24;
+
   const innerTextMaxPx = 310;
   const bankHeaderMaxPx = isPaid ? 226 : 254;
-
-  const hasPhone = Boolean(String(d.phone || "").trim());
-  const topShift = hasPhone ? 18 : 0;
-
-  const amountY = 216 + topShift;
-  const statusY = 260 + topShift;
-  const dividerY = 274.5 + topShift;
-  const dateY = 302 + topShift;
-  const cardTopY = 324.5 + topShift;
 
   const bankLines = wrapByWidth(d.bankHeader, bankFontSize, bankHeaderMaxPx).slice(0, 2);
   const headerHeight = bankLines.length > 1 ? 74 : 64;
@@ -245,7 +263,7 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
   const footerLine1Y = cardBottomY + 36;
   const footerLine2Y = footerLine1Y + 16;
   const upiLogoY = footerLine2Y + 14;
-  const totalHeight = Math.max(772, upiLogoY + 56);
+  const totalHeight = Math.max(680, upiLogoY + 56);
 
   const statusApproxHalf = Math.max(24, (d.status?.length || 9) * 3.8);
   const tickOffsetX = 196.5 - statusApproxHalf - 16;
@@ -268,7 +286,7 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
           <rect width="393" height={totalHeight} fill="white" />
         </clipPath>
         <clipPath id="receipt-avatar-clip">
-          <circle cx="196.5" cy="90" r="28" />
+          <circle cx="196.5" cy={avatarCy} r={avatarR} />
         </clipPath>
         <clipPath id="receipt-bank-clip">
           <rect x="34.5" y={cardTopY + 17} width="48" height="30" rx="5" />
@@ -285,44 +303,44 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
         {/* Top Circular Avatar with Grey Border */}
         <circle
           cx="196.5"
-          cy="90"
-          r="28"
-          fill={d.avatarBg || "#C2175B"}
+          cy={avatarCy}
+          r={avatarR}
+          fill={d.avatarBg || "#5C6BC0"}
           stroke="#DADCE0"
           strokeWidth="1.5"
         />
         {d.avatarUrl ? (
           <image
             href={d.avatarUrl}
-            x="168.5"
-            y="62"
-            width="56"
-            height="56"
+            x={196.5 - avatarR}
+            y={avatarCy - avatarR}
+            width={avatarSize}
+            height={avatarSize}
             preserveAspectRatio="xMidYMid slice"
             clipPath="url(#receipt-avatar-clip)"
           />
         ) : (
           <text
             x="196.5"
-            y="99"
+            y={avatarCy + Math.round(avatarLetterSize * 0.35)}
             textAnchor="middle"
             fill="#FFFFFF"
             fontFamily={FONT}
-            fontSize="26"
+            fontSize={avatarLetterSize}
             fontWeight="400"
           >
-            {(d.avatarText || "M").slice(0, 2).toUpperCase()}
+            {(d.avatarText || "A").slice(0, 2).toUpperCase()}
           </text>
         )}
 
         {/* Recipient Title */}
         <text
           x="196.5"
-          y="144"
+          y={nameY}
           textAnchor="middle"
           fill="#1F1F1F"
           fontFamily={FONT}
-          fontSize="16"
+          fontSize={nameSize}
           fontWeight="500"
           letterSpacing="-0.1"
         >
@@ -333,7 +351,7 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
         {hasPhone ? (
           <text
             x="196.5"
-            y="165"
+            y={phoneY}
             textAnchor="middle"
             fill="#2B2D2F"
             fontFamily={FONT}
@@ -361,7 +379,32 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
           </tspan>
         </text>
 
-        {/* Status Row (Green Tick + Completed - slightly darker) */}
+        {/* Blue "Pay again" Button (ONLY for Paid transactions, unresponsive) */}
+        {isPaid ? (
+          <g>
+            <rect
+              x={payBtnX}
+              y={payBtnY}
+              width={payBtnW}
+              height={payBtnH}
+              rx={payBtnH / 2}
+              fill="#0B57D0"
+            />
+            <text
+              x="196.5"
+              y={payBtnY + 25}
+              textAnchor="middle"
+              fill="#FFFFFF"
+              fontFamily={FONT}
+              fontSize="14.5"
+              fontWeight="500"
+            >
+              Pay again
+            </text>
+          </g>
+        ) : null}
+
+        {/* Status Row (Green Tick + Completed) */}
         <g transform={`translate(${tickOffsetX - 154}, ${statusY - 282})`}>
           <path
             d="M160 284C160.788 284 161.568 283.845 162.296 283.543C163.024 283.242 163.685 282.8 164.243 282.243C164.8 281.685 165.242 281.024 165.543 280.296C165.845 279.568 166 278.788 166 278C166 277.212 165.845 276.432 165.543 275.704C165.242 274.976 164.8 274.315 164.243 273.757C163.685 273.2 163.024 272.758 162.296 272.457C161.568 272.155 160.788 272 160 272C158.409 272 156.883 272.632 155.757 273.757C154.632 274.883 154 276.409 154 278C154 279.591 154.632 281.117 155.757 282.243C156.883 283.368 158.409 284 160 284ZM159.845 280.427L163.179 276.427L162.155 275.573L159.288 279.013L157.805 277.529L156.862 278.471L158.862 280.471L159.378 280.987L159.845 280.427Z"
@@ -392,7 +435,7 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
           strokeLinecap="round"
         />
 
-        {/* Date & Time (slightly darker) */}
+        {/* Date & Time */}
         <text
           x="196.5"
           y={dateY}
@@ -486,7 +529,6 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
                   fill="#1F1F1F"
                 />
               )}
-              {/* Clickable Hit Area for Dropdown Toggle */}
               <rect
                 x="16.5"
                 y={cardTopY}
@@ -510,7 +552,6 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
                 stroke="#DADCE0"
                 strokeWidth="1.5"
               />
-              {/* Payment started */}
               <circle cx="44" cy={startDotY} r="6.5" fill="#0B57D0" />
               <text
                 x="68"
@@ -523,7 +564,6 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
                 Payment started
               </text>
 
-              {/* Payment completed */}
               <circle cx="44" cy={completedDotY} r="7.5" fill="#1E8D3E" />
               <path
                 d={`M${44 - 3.2} ${completedDotY + 0.2}L${44 - 0.8} ${completedDotY + 2.6}L${44 + 3.5} ${completedDotY - 2.4}`}
@@ -589,7 +629,7 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
           ))}
         </g>
 
-        {/* Footer Disclaimer (slightly darker) */}
+        {/* Footer Disclaimer */}
         <text
           x="196.5"
           y={footerLine1Y}
@@ -613,7 +653,7 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
           {d.footerLine2}
         </text>
 
-        {/* Bottom UPI Logo (Global or per-receipt) */}
+        {/* Bottom UPI Logo */}
         {effectiveUpiLogo ? (
           <image
             href={effectiveUpiLogo}
