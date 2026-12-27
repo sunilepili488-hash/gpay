@@ -6,7 +6,7 @@ import { useCustomize } from "@/lib/demo/customize";
 import { demoToast } from "@/lib/demo/toast";
 
 const PROVIDERS = [
-  { id: "bills.gas", label: "Gas Agency ()", icon: Flame, color: "#EF6C00", pill: "Book now", tone: "blue" },
+  { id: "bills.gas", label: "Gas Agency ()", icon: Flame, color: "#EF6C00", pill: "Expiring in 4d", tone: "blue" },
   { id: "bills.gasCylinder", label: "Gas Cylinder ()", icon: Flame, color: "#1E88E5", pill: "Book now", tone: "blue" },
   { id: "bills.electricity", label: "Electricity ()", icon: Zap, color: "#C2185B", pill: "Due in 3d", tone: "orange" },
   { id: "bills.southernPower", label: "Southern Power ()", icon: Lightbulb, color: "#1565C0" },
@@ -61,7 +61,7 @@ export default function BillsSection() {
             badge={
               pill ? (
                 <span
-                  className={`absolute -top-2 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-[2px] text-[10px] font-medium ${
+                  className={`absolute -top-2.5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full px-2.5 py-[3px] text-[12px] font-medium leading-none ${
                     tone === "orange" ? "bg-[#FEEFC3] text-[#B06000]" : "bg-[#E8F0FE] text-[#0B57D0]"
                   }`}
                 >
