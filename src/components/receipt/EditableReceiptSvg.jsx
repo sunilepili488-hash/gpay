@@ -8,27 +8,139 @@ export const DEFAULT_RECEIPT_DATA = {
   avatarBg: "#C2175B",
   avatarUrl: "",
   toTitle: "To Mom",
+  phone: "+91 ••••• •2300",
   currency: "₹",
-  amount: "1000",
+  amount: "1,100",
   status: "Completed",
-  dateTime: "17 Nov 2025, 6:26 pm",
-  bankHeader: "ICICI Bank •••• 2020",
+  dateTime: "25 Dec 2026, 12:51 pm",
+  bankHeader: "State Bank of India 1820",
   bankLogoUrl: "",
-  upiTxnLabel: "UPI transaction ID",
-  upiTxnId: "114287233868",
-  toAccountLabel: "To: SBI Bank •••• 3212",
-  toUpiText: "Google Pay • alexmercer@okicici",
-  fromAccountLabel: "From: ICICI Bank •••• 2090",
-  fromUpiText: "Google Pay • alexmercer@okicici",
+  upiTxnLabel: "UPI reference number",
+  upiTxnId: "348365893493",
+  toAccountLabel: "To: GOPAL MIC SHARMA",
+  toUpiText: "1988@okhdfcbank on Google Pay",
+  fromAccountLabel: "From: ARYAN AMRITLAL SAGAR (Kotak Mahindra Bank)",
+  fromUpiText: "7899@okaxis on Google Pay",
   googleTxnLabel: "Google transaction ID",
-  googleTxnId: "CICAgUihmcn3Dg",
+  googleTxnId: "-2635287451",
   footerLine1: "Payments may take up to 3 working days to be reflected",
   footerLine2: "in your account",
   footerLogoUrl: "",
+  // Sliders
+  statusWeight: 500,
+  priceSize: 52,
+  textSize: 14.5,
+  cardExtraHeight: 0,
 };
+
+function wrapLines(text, maxChars) {
+  const str = String(text || "").trim();
+  if (!str) return [""];
+  const words = str.split(/\s+/);
+  const lines = [];
+  let current = "";
+
+  for (const word of words) {
+    if (!current) {
+      if (word.length > maxChars) {
+        let rest = word;
+        while (rest.length > maxChars) {
+          lines.push(rest.slice(0, maxChars));
+          rest = rest.slice(maxChars);
+        }
+        current = rest;
+      } else {
+        current = word;
+      }
+    } else if (current.length + 1 + word.length <= maxChars) {
+      current += " " + word;
+    } else {
+      lines.push(current);
+      if (word.length > maxChars) {
+        let rest = word;
+        while (rest.length > maxChars) {
+          lines.push(rest.slice(0, maxChars));
+          rest = rest.slice(maxChars);
+        }
+        current = rest;
+      } else {
+        current = word;
+      }
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
 
 export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
   const d = { ...DEFAULT_RECEIPT_DATA, ...data };
+
+  const statusWeight = Number(d.statusWeight) || 500;
+  const statusColor = statusWeight >= 600 ? "#111111" : statusWeight >= 500 ? "#1F1F1F" : "#3C4043";
+  const priceSize = Number(d.priceSize) || 52;
+  const currencySize = Math.round(priceSize * 0.65);
+  const textSize = Number(d.textSize) || 14.5;
+  const subTextSize = Math.max(11, Number((textSize - 1).toFixed(1)));
+  const cardExtraHeight = Number(d.cardExtraHeight) || 0;
+
+  // Max characters that fit cleanly inside x=34.5..360 (width ~325px)
+  const maxLabelChars = Math.max(22, Math.floor(315 / (textSize * 0.56)));
+  const maxSubChars = Math.max(24, Math.floor(315 / (subTextSize * 0.55)));
+  const maxBankChars = Math.max(18, Math.floor(235 / (16 * 0.56)));
+
+  const hasPhone = Boolean(String(d.phone || "").trim());
+  const topShift = hasPhone ? 18 : 0;
+
+  const amountY = 216 + topShift;
+  const statusY = 260 + topShift;
+  const dividerY = 274.5 + topShift;
+  const dateY = 302 + topShift;
+  const cardTopY = 324.5 + topShift;
+
+  const bankLines = wrapLines(d.bankHeader, maxBankChars).slice(0, 2);
+  const headerHeight = bankLines.length > 1 ? 74 : 64;
+  const cardDividerY = cardTopY + headerHeight;
+
+  const sections = [
+    {
+      labelLines: wrapLines(d.upiTxnLabel, maxLabelChars),
+      subLines: wrapLines(d.upiTxnId, maxSubChars),
+    },
+    {
+      labelLines: wrapLines(d.toAccountLabel, maxLabelChars),
+      subLines: wrapLines(d.toUpiText, maxSubChars),
+    },
+    {
+      labelLines: wrapLines(d.fromAccountLabel, maxLabelChars),
+      subLines: wrapLines(d.fromUpiText, maxSubChars),
+    },
+    {
+      labelLines: wrapLines(d.googleTxnLabel, maxLabelChars),
+      subLines: wrapLines(d.googleTxnId, maxSubChars),
+    },
+  ];
+
+  const labelLineH = Math.round(textSize * 1.32);
+  const subLineH = Math.round(subTextSize * 1.35);
+  const blockGap = 20;
+
+  let cursorY = cardDividerY + 32;
+  const positionedSections = sections.map((sec) => {
+    const labelStartY = cursorY;
+    const subStartY = labelStartY + sec.labelLines.length * labelLineH + 4;
+    cursorY = subStartY + sec.subLines.length * subLineH + blockGap;
+    return { ...sec, labelStartY, subStartY };
+  });
+
+  const minCardHeight = Math.max(260, cursorY - cardTopY + 8);
+  const cardHeight = Math.max(240, minCardHeight + cardExtraHeight);
+  const cardBottomY = cardTopY + cardHeight;
+
+  const footerLine1Y = cardBottomY + 36;
+  const footerLine2Y = footerLine1Y + 16;
+  const upiLogoY = footerLine2Y + 14;
+  const totalHeight = Math.max(772, upiLogoY + 56);
+
   const statusApproxHalf = Math.max(24, (d.status?.length || 9) * 3.8);
   const tickOffsetX = 196.5 - statusApproxHalf - 16;
 
@@ -36,32 +148,32 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
     <svg
       ref={svgRef}
       width="393"
-      height="772"
-      viewBox="0 0 393 772"
+      height={totalHeight}
+      viewBox={`0 0 393 ${totalHeight}`}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className="h-auto w-full max-w-[393px] bg-white"
     >
       <defs>
         <clipPath id="receipt-root-clip">
-          <rect width="393" height="772" fill="white" />
+          <rect width="393" height={totalHeight} fill="white" />
         </clipPath>
         <clipPath id="receipt-avatar-clip">
-          <circle cx="196.5" cy="92" r="28" />
+          <circle cx="196.5" cy="90" r="28" />
         </clipPath>
         <clipPath id="receipt-bank-clip">
-          <rect x="34.5" y="347.5" width="48" height="30" rx="5" />
+          <rect x="34.5" y={cardTopY + 17} width="48" height="30" rx="5" />
         </clipPath>
       </defs>
 
       <g clipPath="url(#receipt-root-clip)">
-        {/* Clean White Background (No outer border) */}
-        <rect width="393" height="772" fill="#FFFFFF" />
+        {/* Clean White Background */}
+        <rect width="393" height={totalHeight} fill="#FFFFFF" />
 
         {/* Top Circular Avatar with Grey Border */}
         <circle
           cx="196.5"
-          cy="92"
+          cy="90"
           r="28"
           fill={d.avatarBg || "#C2175B"}
           stroke="#DADCE0"
@@ -71,7 +183,7 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
           <image
             href={d.avatarUrl}
             x="168.5"
-            y="64"
+            y="62"
             width="56"
             height="56"
             preserveAspectRatio="xMidYMid slice"
@@ -80,7 +192,7 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
         ) : (
           <text
             x="196.5"
-            y="101"
+            y="99"
             textAnchor="middle"
             fill="#FFFFFF"
             fontFamily={FONT}
@@ -91,10 +203,10 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
           </text>
         )}
 
-        {/* Recipient Title ("To Harshit") */}
+        {/* Recipient Title ("From Aryan Sagar") */}
         <text
           x="196.5"
-          y="146"
+          y="144"
           textAnchor="middle"
           fill="#1F1F1F"
           fontFamily={FONT}
@@ -105,25 +217,40 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
           {d.toTitle}
         </text>
 
-        {/* Amount ("₹400") */}
+        {/* Phone Number under Name ("+91 ••••• •2300") */}
+        {hasPhone ? (
+          <text
+            x="196.5"
+            y="165"
+            textAnchor="middle"
+            fill="#3C4043"
+            fontFamily={FONT}
+            fontSize="13.5"
+            fontWeight="400"
+          >
+            {d.phone}
+          </text>
+        ) : null}
+
+        {/* Amount ("₹1,100" or pasted custom Unicode font) */}
         <text
           x="196.5"
-          y="222"
+          y={amountY}
           textAnchor="middle"
           fill="#1F1F1F"
           fontFamily={FONT}
           letterSpacing="-0.5"
         >
-          <tspan fontSize="34" fontWeight="400" dy="-7">
+          <tspan fontSize={currencySize} fontWeight="400" dy={-Math.round(priceSize * 0.13)}>
             {d.currency}
           </tspan>
-          <tspan fontSize="52" fontWeight="400" dy="7" dx="2">
+          <tspan fontSize={priceSize} fontWeight="400" dy={Math.round(priceSize * 0.13)} dx="2">
             {d.amount}
           </tspan>
         </text>
 
         {/* Status Row (Green Tick + "Completed") */}
-        <g transform={`translate(${tickOffsetX - 154}, -16)`}>
+        <g transform={`translate(${tickOffsetX - 154}, ${statusY - 282})`}>
           <path
             d="M160 284C160.788 284 161.568 283.845 162.296 283.543C163.024 283.242 163.685 282.8 164.243 282.243C164.8 281.685 165.242 281.024 165.543 280.296C165.845 279.568 166 278.788 166 278C166 277.212 165.845 276.432 165.543 275.704C165.242 274.976 164.8 274.315 164.243 273.757C163.685 273.2 163.024 272.758 162.296 272.457C161.568 272.155 160.788 272 160 272C158.409 272 156.883 272.632 155.757 273.757C154.632 274.883 154 276.409 154 278C154 279.591 154.632 281.117 155.757 282.243C156.883 283.368 158.409 284 160 284ZM159.845 280.427L163.179 276.427L162.155 275.573L159.288 279.013L157.805 277.529L156.862 278.471L158.862 280.471L159.378 280.987L159.845 280.427Z"
             fillRule="evenodd"
@@ -133,12 +260,12 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
         </g>
         <text
           x="204"
-          y="266"
+          y={statusY}
           textAnchor="middle"
-          fill="#1F1F1F"
+          fill={statusColor}
           fontFamily={FONT}
           fontSize="14"
-          fontWeight="400"
+          fontWeight={statusWeight}
         >
           {d.status}
         </text>
@@ -146,9 +273,9 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
         {/* Center Divider Line */}
         <line
           x1="96"
-          y1="280.5"
+          y1={dividerY}
           x2="297"
-          y2="280.5"
+          y2={dividerY}
           stroke="#DADCE0"
           strokeLinecap="round"
         />
@@ -156,22 +283,22 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
         {/* Date & Time */}
         <text
           x="196.5"
-          y="308"
+          y={dateY}
           textAnchor="middle"
-          fill="#3C4043"
+          fill={statusColor}
           fontFamily={FONT}
           fontSize="14"
-          fontWeight="400"
+          fontWeight={statusWeight}
         >
           {d.dateTime}
         </text>
 
-        {/* Main Details Card (Same curve & spacing as 2nd image) */}
+        {/* Main Details Card */}
         <rect
           x="16.5"
-          y="330.5"
+          y={cardTopY}
           width="360"
-          height="326"
+          height={cardHeight}
           rx="16"
           fill="#FFFFFF"
           stroke="#DADCE0"
@@ -179,12 +306,12 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
         />
 
         {/* Card Top Divider */}
-        <line x1="16.5" y1="394.5" x2="376.5" y2="394.5" stroke="#DADCE0" />
+        <line x1="16.5" y1={cardDividerY} x2="376.5" y2={cardDividerY} stroke="#DADCE0" />
 
         {/* Bank Logo Box */}
         <rect
           x="34.5"
-          y="347.5"
+          y={cardTopY + 17}
           width="48"
           height="30"
           rx="5"
@@ -195,7 +322,7 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
           <image
             href={d.bankLogoUrl}
             x="34.5"
-            y="347.5"
+            y={cardTopY + 17}
             width="48"
             height="30"
             preserveAspectRatio="xMidYMid meet"
@@ -204,7 +331,7 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
         ) : (
           <text
             x="58.5"
-            y="366"
+            y={cardTopY + 35.5}
             textAnchor="middle"
             fill="#5F6368"
             fontFamily={FONT}
@@ -215,61 +342,67 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
           </text>
         )}
 
-        {/* Bank Header Text */}
+        {/* Bank Header Text (wraps cleanly if long) */}
         <text
           x="98"
-          y="367.5"
+          y={bankLines.length > 1 ? cardTopY + 29 : cardTopY + 37}
           fill="#1F1F1F"
           fontFamily={FONT}
           fontSize="16"
           fontWeight="500"
           letterSpacing="-0.1"
         >
-          {d.bankHeader}
+          {bankLines.map((line, i) => (
+            <tspan key={i} x="98" dy={i === 0 ? 0 : 19}>
+              {line}
+            </tspan>
+          ))}
         </text>
 
         {/* Right Down Chevron */}
         <path
-          d="M354 360L352.59 358.59L348 363.17L343.41 358.59L342 360L348 366L354 360Z"
+          d={`M354 ${cardTopY + 29.5}L352.59 ${cardTopY + 28.09}L348 ${cardTopY + 32.67}L343.41 ${cardTopY + 28.09}L342 ${cardTopY + 29.5}L348 ${cardTopY + 35.5}L354 ${cardTopY + 29.5}Z`}
           fill="#444746"
         />
 
-        {/* 1. UPI Transaction ID */}
-        <text x="34.5" y="428" fill="#1F1F1F" fontFamily={FONT} fontSize="14.5" fontWeight="500">
-          {d.upiTxnLabel}
-        </text>
-        <text x="34.5" y="450" fill="#444746" fontFamily={FONT} fontSize="13.5" fontWeight="400">
-          {d.upiTxnId}
-        </text>
-
-        {/* 2. To Account */}
-        <text x="34.5" y="490" fill="#1F1F1F" fontFamily={FONT} fontSize="14.5" fontWeight="500">
-          {d.toAccountLabel}
-        </text>
-        <text x="34.5" y="512" fill="#444746" fontFamily={FONT} fontSize="13.5" fontWeight="400">
-          {d.toUpiText}
-        </text>
-
-        {/* 3. From Account */}
-        <text x="34.5" y="552" fill="#1F1F1F" fontFamily={FONT} fontSize="14.5" fontWeight="500">
-          {d.fromAccountLabel}
-        </text>
-        <text x="34.5" y="574" fill="#444746" fontFamily={FONT} fontSize="13.5" fontWeight="400">
-          {d.fromUpiText}
-        </text>
-
-        {/* 4. Google Transaction ID */}
-        <text x="34.5" y="614" fill="#1F1F1F" fontFamily={FONT} fontSize="14.5" fontWeight="500">
-          {d.googleTxnLabel}
-        </text>
-        <text x="34.5" y="636" fill="#444746" fontFamily={FONT} fontSize="13.5" fontWeight="400">
-          {d.googleTxnId}
-        </text>
+        {/* Wrapped Transaction Detail Sections */}
+        {positionedSections.map((sec, idx) => (
+          <g key={idx}>
+            <text
+              x="34.5"
+              y={sec.labelStartY}
+              fill="#1F1F1F"
+              fontFamily={FONT}
+              fontSize={textSize}
+              fontWeight="500"
+            >
+              {sec.labelLines.map((line, i) => (
+                <tspan key={i} x="34.5" dy={i === 0 ? 0 : labelLineH}>
+                  {line}
+                </tspan>
+              ))}
+            </text>
+            <text
+              x="34.5"
+              y={sec.subStartY}
+              fill="#444746"
+              fontFamily={FONT}
+              fontSize={subTextSize}
+              fontWeight="400"
+            >
+              {sec.subLines.map((line, i) => (
+                <tspan key={i} x="34.5" dy={i === 0 ? 0 : subLineH}>
+                  {line}
+                </tspan>
+              ))}
+            </text>
+          </g>
+        ))}
 
         {/* Footer Disclaimer */}
         <text
           x="196.5"
-          y="694"
+          y={footerLine1Y}
           textAnchor="middle"
           fill="#444746"
           fontFamily={FONT}
@@ -280,7 +413,7 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
         </text>
         <text
           x="196.5"
-          y="710"
+          y={footerLine2Y}
           textAnchor="middle"
           fill="#444746"
           fontFamily={FONT}
@@ -295,7 +428,7 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
           <image
             href={d.footerLogoUrl}
             x="168"
-            y="724"
+            y={upiLogoY}
             width="58"
             height="42"
             preserveAspectRatio="xMidYMid meet"
@@ -303,7 +436,7 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
         ) : (
           <text
             x="196.5"
-            y="750"
+            y={upiLogoY + 26}
             textAnchor="middle"
             fill="#5F6368"
             fontFamily={FONT}
@@ -340,6 +473,10 @@ export default function EditableReceiptGenerator({ initialData }) {
     const svgEl = svgRef.current;
     if (!svgEl) return;
 
+    const vb = svgEl.viewBox.baseVal;
+    const w = vb?.width || 393;
+    const h = vb?.height || 772;
+
     const serializer = new XMLSerializer();
     const svgStr = serializer.serializeToString(svgEl);
     const svgBlob = new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" });
@@ -349,8 +486,8 @@ export default function EditableReceiptGenerator({ initialData }) {
     img.onload = () => {
       const scale = 3;
       const canvas = document.createElement("canvas");
-      canvas.width = 393 * scale;
-      canvas.height = 772 * scale;
+      canvas.width = w * scale;
+      canvas.height = h * scale;
       const ctx = canvas.getContext("2d");
       ctx.scale(scale, scale);
       ctx.drawImage(img, 0, 0);
@@ -379,47 +516,26 @@ export default function EditableReceiptGenerator({ initialData }) {
 
       <div className="space-y-3 rounded-2xl border border-[#E0E3E7] bg-white p-4">
         <h3 className="text-[16px] font-semibold text-[#1F1F1F]">Edit Receipt Details</h3>
-
         <Field label="Recipient Title" value={form.toTitle} onChange={(v) => setField("toTitle", v)} />
+        <Field label="Phone under Name" value={form.phone} onChange={(v) => setField("phone", v)} />
         <div className="grid grid-cols-2 gap-2">
-          <Field label="Amount" value={form.amount} onChange={(v) => setField("amount", v)} />
+          <Field label="Amount (paste any font)" value={form.amount} onChange={(v) => setField("amount", v)} />
           <Field label="Status" value={form.status} onChange={(v) => setField("status", v)} />
         </div>
         <Field label="Date & Time" value={form.dateTime} onChange={(v) => setField("dateTime", v)} />
         <Field label="Bank Header" value={form.bankHeader} onChange={(v) => setField("bankHeader", v)} />
-
         <div className="grid grid-cols-2 gap-2">
           <Field label="UPI Txn Label" value={form.upiTxnLabel} onChange={(v) => setField("upiTxnLabel", v)} />
           <Field label="UPI Txn ID" value={form.upiTxnId} onChange={(v) => setField("upiTxnId", v)} />
         </div>
-
         <Field label="To Account" value={form.toAccountLabel} onChange={(v) => setField("toAccountLabel", v)} />
         <Field label="To UPI Text" value={form.toUpiText} onChange={(v) => setField("toUpiText", v)} />
-
         <Field label="From Account" value={form.fromAccountLabel} onChange={(v) => setField("fromAccountLabel", v)} />
         <Field label="From UPI Text" value={form.fromUpiText} onChange={(v) => setField("fromUpiText", v)} />
-
         <div className="grid grid-cols-2 gap-2">
           <Field label="Google Txn Label" value={form.googleTxnLabel} onChange={(v) => setField("googleTxnLabel", v)} />
           <Field label="Google Txn ID" value={form.googleTxnId} onChange={(v) => setField("googleTxnId", v)} />
         </div>
-
-        <Field label="Footer Line 1" value={form.footerLine1} onChange={(v) => setField("footerLine1", v)} />
-        <Field label="Footer Line 2" value={form.footerLine2} onChange={(v) => setField("footerLine2", v)} />
-
-        <div className="grid grid-cols-2 gap-2 pt-1">
-          <Field label="Avatar Letter" value={form.avatarText} onChange={(v) => setField("avatarText", v)} />
-          <label className="flex flex-col gap-1 text-[12px] text-[#5F6368]">
-            Avatar Color
-            <input
-              type="color"
-              value={form.avatarBg}
-              onChange={(e) => setField("avatarBg", e.target.value)}
-              className="h-9 w-full rounded-lg border border-[#C4C7C5]"
-            />
-          </label>
-        </div>
-
         <div className="grid grid-cols-3 gap-2 pt-1 text-[12px]">
           <UploadButton label="Avatar Photo" onChange={handleImageUpload("avatarUrl")} />
           <UploadButton label="Bank Logo" onChange={handleImageUpload("bankLogoUrl")} />
