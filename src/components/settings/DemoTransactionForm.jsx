@@ -60,6 +60,10 @@ const EMPTY_RECEIPT_DATA = {
   footerLine1: "",
   footerLine2: "",
   footerLogoUrl: "",
+  topPadding: 20,
+  avatarSize: 60,
+  nameSize: 16,
+  nameGap: 24,
   statusWeight: 500,
   priceSize: 52,
   textSize: 14.5,
@@ -70,7 +74,7 @@ const pad = (value) => String(value).padStart(2, "0");
 
 function formatPreviewDate(day, month, year, timeStr) {
   const mIdx = Number(month) - 1;
-  const monthShort = (MONTHS[mIdx] || "Dec").slice(0, 3);
+  const monthShort = (MONTHS[mIdx] || "Nov").slice(0, 3);
   const [hhRaw = "12", mmRaw = "00"] = String(timeStr || "12:00").split(":");
   const hh = Number(hhRaw);
   const ampm = hh >= 12 ? "pm" : "am";
@@ -123,7 +127,6 @@ export default function DemoTransactionForm({ transaction = null, onDone }) {
   const [showSvgEditor, setShowSvgEditor] = useState(true);
   const [showPreview, setShowPreview] = useState(false);
 
-  // Global UPI logo (applies to all receipts once set)
   const [globalUpiLogo, setGlobalUpiLogoState] = useState(() => getGlobalUpiLogo());
   const [upiSvgInput, setUpiSvgInput] = useState(() => getGlobalUpiSvgCode());
 
@@ -152,10 +155,10 @@ export default function DemoTransactionForm({ transaction = null, onDone }) {
       toTitle: rd.toTitle || `${isIn ? "From" : "To"} ${name}`,
       phone: rd.phone || "+91 ••••• •2300",
       currency: rd.currency || "₹",
-      amount: rd.customAmount || form.amount || "1,100",
+      amount: rd.customAmount || form.amount || "1,000",
       status: rd.status || "Completed",
       dateTime: rd.dateTime || formatPreviewDate(form.day, form.month, form.year, form.time),
-      bankHeader: rd.bankHeader || "State Bank of India 1820",
+      bankHeader: rd.bankHeader || "State Bank of India 1819",
       bankLogoUrl: rd.bankLogoUrl || "",
       upiTxnLabel: rd.upiTxnLabel || "UPI reference number",
       upiTxnId: rd.upiTxnId || transaction?.referenceId || "348365893493",
@@ -168,6 +171,10 @@ export default function DemoTransactionForm({ transaction = null, onDone }) {
       footerLine1: rd.footerLine1 || "Payments may take up to 3 working days to be reflected",
       footerLine2: rd.footerLine2 || "in your account",
       footerLogoUrl: rd.footerLogoUrl || globalUpiLogo || "",
+      topPadding: rd.topPadding ?? 20,
+      avatarSize: rd.avatarSize ?? 60,
+      nameSize: rd.nameSize ?? 16,
+      nameGap: rd.nameGap ?? 24,
       statusWeight: rd.statusWeight ?? 500,
       priceSize: rd.priceSize ?? 52,
       textSize: rd.textSize ?? 14.5,
@@ -371,7 +378,7 @@ export default function DemoTransactionForm({ transaction = null, onDone }) {
           value={form.amount}
           inputMode="decimal"
           onChange={(event) => set({ amount: event.target.value.replace(/[^\d.]/g, "") })}
-          placeholder="1100"
+          placeholder="1000"
           className="mt-1 h-11 w-full rounded-[12px] border border-[#C4C7C5] px-3 text-[15px] outline-none focus:border-[#0B57D0]"
         />
       </label>
@@ -508,8 +515,8 @@ export default function DemoTransactionForm({ transaction = null, onDone }) {
           <div className="mt-3 space-y-2.5 border-t border-[#E5E7EB] pt-3">
             {/* Custom Font Price Box */}
             <SmallField
-              label="Enter Price (Paste any custom font, e.g. 𝟏,𝟏𝟎𝟎)"
-              placeholder={form.amount || "1,100"}
+              label="Enter Price (Paste any custom font, e.g. 𝟏,𝟎𝟎𝟎)"
+              placeholder={form.amount || "1,000"}
               value={rd.customAmount}
               onChange={(v) => setReceiptField("customAmount", v)}
             />
@@ -517,7 +524,7 @@ export default function DemoTransactionForm({ transaction = null, onDone }) {
             <div className="grid grid-cols-2 gap-2">
               <SmallField
                 label="Recipient Title (custom font ok)"
-                placeholder={`From ${form.name || "Aryan Sagar"}`}
+                placeholder={`To ${form.name || "Aryan Sagar"}`}
                 value={rd.toTitle}
                 onChange={(v) => setReceiptField("toTitle", v)}
               />
@@ -547,7 +554,7 @@ export default function DemoTransactionForm({ transaction = null, onDone }) {
             <div className="grid grid-cols-2 gap-2">
               <SmallField
                 label="Bank Header"
-                placeholder="State Bank of India 1820"
+                placeholder="State Bank of India 1819"
                 value={rd.bankHeader}
                 onChange={(v) => setReceiptField("bankHeader", v)}
               />
@@ -628,9 +635,49 @@ export default function DemoTransactionForm({ transaction = null, onDone }) {
               onChange={(v) => setReceiptField("footerLine2", v)}
             />
 
-            {/* Sliders for Darkness, Text Size, Price Size & Box Vertical Length */}
+            {/* Sliders for Spacing, Avatar, Name, Darkness, Text Size, Price Size & Box Height */}
             <div className="space-y-2 rounded-[12px] border border-[#E0E3E7] bg-white p-3">
-              <p className="text-[12px] font-medium text-[#1F1F1F]">Adjust Size, Darkness &amp; Box Height</p>
+              <p className="text-[12px] font-medium text-[#1F1F1F]">Adjust Spacing, Sizes &amp; Darkness</p>
+
+              <RangeSlider
+                label="Top White Space"
+                value={rd.topPadding ?? 20}
+                min={0}
+                max={80}
+                step={2}
+                unit="px"
+                onChange={(v) => setReceiptField("topPadding", v)}
+              />
+
+              <RangeSlider
+                label="Avatar Circle Size"
+                value={rd.avatarSize ?? 60}
+                min={40}
+                max={84}
+                step={2}
+                unit="px"
+                onChange={(v) => setReceiptField("avatarSize", v)}
+              />
+
+              <RangeSlider
+                label="Avatar to Name Gap"
+                value={rd.nameGap ?? 24}
+                min={10}
+                max={44}
+                step={1}
+                unit="px"
+                onChange={(v) => setReceiptField("nameGap", v)}
+              />
+
+              <RangeSlider
+                label="Name Text Size"
+                value={rd.nameSize ?? 16}
+                min={12}
+                max={24}
+                step={0.5}
+                unit="px"
+                onChange={(v) => setReceiptField("nameSize", v)}
+              />
 
               <RangeSlider
                 label="Completed & Date Darkness"
@@ -689,7 +736,7 @@ export default function DemoTransactionForm({ transaction = null, onDone }) {
               />
             </div>
 
-            {/* Global UPI Logo (Upload once -> shows on ALL receipts + SVG Code option) */}
+            {/* Global UPI Logo */}
             <div className="space-y-2 rounded-[12px] border border-[#E0E3E7] bg-white p-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
