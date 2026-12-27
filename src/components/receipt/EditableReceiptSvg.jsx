@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 
-const FONT = '"Roboto", "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+const FONT =
+  '"Google Sans", "Product Sans", "Plus Jakarta Sans", "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
 export const DEFAULT_RECEIPT_DATA = {
   avatarText: "M",
@@ -39,88 +40,90 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
       viewBox="0 0 393 772"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className="h-auto w-full max-w-[393px] rounded-xl border border-[#E5E7EB] bg-white shadow-sm"
+      className="h-auto w-full max-w-[393px] bg-white"
     >
       <defs>
         <clipPath id="receipt-root-clip">
           <rect width="393" height="772" fill="white" />
         </clipPath>
         <clipPath id="receipt-avatar-clip">
-          <circle cx="197" cy="120" r="26.5" />
+          <circle cx="196.5" cy="92" r="28" />
         </clipPath>
         <clipPath id="receipt-bank-clip">
-          <rect x="38.5" y="377.5" width="45" height="27" rx="3.5" />
+          <rect x="34.5" y="347.5" width="48" height="30" rx="5" />
         </clipPath>
       </defs>
 
       <g clipPath="url(#receipt-root-clip)">
-        {/* White Background */}
+        {/* Clean White Background (No outer border) */}
         <rect width="393" height="772" fill="#FFFFFF" />
 
-        {/* Top Circular Avatar */}
+        {/* Top Circular Avatar with Grey Border */}
         <circle
-          cx="197"
-          cy="120"
-          r="26.5"
+          cx="196.5"
+          cy="92"
+          r="28"
           fill={d.avatarBg || "#C2175B"}
-          stroke="#464646"
-          strokeWidth="1"
+          stroke="#DADCE0"
+          strokeWidth="1.5"
         />
         {d.avatarUrl ? (
           <image
             href={d.avatarUrl}
-            x="170.5"
-            y="93.5"
-            width="53"
-            height="53"
+            x="168.5"
+            y="64"
+            width="56"
+            height="56"
             preserveAspectRatio="xMidYMid slice"
             clipPath="url(#receipt-avatar-clip)"
           />
         ) : (
           <text
-            x="197"
-            y="128"
+            x="196.5"
+            y="101"
             textAnchor="middle"
             fill="#FFFFFF"
             fontFamily={FONT}
-            fontSize="22"
-            fontWeight="500"
+            fontSize="26"
+            fontWeight="400"
           >
             {(d.avatarText || "M").slice(0, 2).toUpperCase()}
           </text>
         )}
 
-        {/* Recipient Title ("To Mom") */}
+        {/* Recipient Title ("To Harshit") */}
         <text
           x="196.5"
-          y="170"
+          y="146"
           textAnchor="middle"
           fill="#1F1F1F"
           fontFamily={FONT}
           fontSize="16"
           fontWeight="500"
+          letterSpacing="-0.1"
         >
           {d.toTitle}
         </text>
 
-        {/* Amount ("₹1000" / "₹200") */}
+        {/* Amount ("₹400") */}
         <text
           x="196.5"
-          y="240"
+          y="222"
           textAnchor="middle"
           fill="#1F1F1F"
           fontFamily={FONT}
+          letterSpacing="-0.5"
         >
-          <tspan fontSize="34" fontWeight="400" dy="-6">
+          <tspan fontSize="34" fontWeight="400" dy="-7">
             {d.currency}
           </tspan>
-          <tspan fontSize="50" fontWeight="400" dy="6" dx="2">
+          <tspan fontSize="52" fontWeight="400" dy="7" dx="2">
             {d.amount}
           </tspan>
         </text>
 
         {/* Status Row (Green Tick + "Completed") */}
-        <g transform={`translate(${tickOffsetX - 154}, 0)`}>
+        <g transform={`translate(${tickOffsetX - 154}, -16)`}>
           <path
             d="M160 284C160.788 284 161.568 283.845 162.296 283.543C163.024 283.242 163.685 282.8 164.243 282.243C164.8 281.685 165.242 281.024 165.543 280.296C165.845 279.568 166 278.788 166 278C166 277.212 165.845 276.432 165.543 275.704C165.242 274.976 164.8 274.315 164.243 273.757C163.685 273.2 163.024 272.758 162.296 272.457C161.568 272.155 160.788 272 160 272C158.409 272 156.883 272.632 155.757 273.757C154.632 274.883 154 276.409 154 278C154 279.591 154.632 281.117 155.757 282.243C156.883 283.368 158.409 284 160 284ZM159.845 280.427L163.179 276.427L162.155 275.573L159.288 279.013L157.805 277.529L156.862 278.471L158.862 280.471L159.378 280.987L159.845 280.427Z"
             fillRule="evenodd"
@@ -130,78 +133,78 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
         </g>
         <text
           x="204"
-          y="282"
+          y="266"
           textAnchor="middle"
           fill="#1F1F1F"
           fontFamily={FONT}
           fontSize="14"
-          fontWeight="500"
+          fontWeight="400"
         >
           {d.status}
         </text>
 
         {/* Center Divider Line */}
         <line
-          x1="87.5"
-          y1="295.5"
-          x2="306.5"
-          y2="295.5"
-          stroke="#C6C6C6"
+          x1="96"
+          y1="280.5"
+          x2="297"
+          y2="280.5"
+          stroke="#DADCE0"
           strokeLinecap="round"
         />
 
         {/* Date & Time */}
         <text
           x="196.5"
-          y="325"
+          y="308"
           textAnchor="middle"
-          fill="#1F1F1F"
+          fill="#3C4043"
           fontFamily={FONT}
           fontSize="14"
-          fontWeight="500"
+          fontWeight="400"
         >
           {d.dateTime}
         </text>
 
-        {/* Main Details Card */}
+        {/* Main Details Card (Same curve & spacing as 2nd image) */}
         <rect
-          x="22.5"
-          y="361.5"
-          width="348"
-          height="307"
+          x="16.5"
+          y="330.5"
+          width="360"
+          height="326"
           rx="16"
           fill="#FFFFFF"
-          stroke="#C6C6C6"
+          stroke="#DADCE0"
           strokeWidth="1"
         />
 
         {/* Card Top Divider */}
-        <line x1="22" y1="420.5" x2="371" y2="420.5" stroke="#C6C6C6" />
+        <line x1="16.5" y1="394.5" x2="376.5" y2="394.5" stroke="#DADCE0" />
 
         {/* Bank Logo Box */}
         <rect
-          x="38.5"
-          y="377.5"
-          width="45"
-          height="27"
-          rx="3.5"
+          x="34.5"
+          y="347.5"
+          width="48"
+          height="30"
+          rx="5"
           fill="#FFFFFF"
-          stroke="#C6C6C6"
+          stroke="#DADCE0"
         />
         {d.bankLogoUrl ? (
           <image
             href={d.bankLogoUrl}
-            x="38.5"
-            y="377.5"
-            width="45"
-            height="27"
+            x="34.5"
+            y="347.5"
+            width="48"
+            height="30"
             preserveAspectRatio="xMidYMid meet"
             clipPath="url(#receipt-bank-clip)"
           />
         ) : (
           <text
-            x="61"
-            y="395"
+            x="58.5"
+            y="366"
             textAnchor="middle"
             fill="#5F6368"
             fontFamily={FONT}
@@ -214,60 +217,61 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
 
         {/* Bank Header Text */}
         <text
-          x="100"
-          y="396"
+          x="98"
+          y="367.5"
           fill="#1F1F1F"
           fontFamily={FONT}
-          fontSize="15.5"
-          fontWeight="400"
+          fontSize="16"
+          fontWeight="500"
+          letterSpacing="-0.1"
         >
           {d.bankHeader}
         </text>
 
         {/* Right Down Chevron */}
         <path
-          d="M349 389L347.59 387.59L343 392.17L338.41 387.59L337 389L343 395L349 389Z"
-          fill="#1F1F1F"
+          d="M354 360L352.59 358.59L348 363.17L343.41 358.59L342 360L348 366L354 360Z"
+          fill="#444746"
         />
 
         {/* 1. UPI Transaction ID */}
-        <text x="38.5" y="454" fill="#1F1F1F" fontFamily={FONT} fontSize="14" fontWeight="500">
+        <text x="34.5" y="428" fill="#1F1F1F" fontFamily={FONT} fontSize="14.5" fontWeight="500">
           {d.upiTxnLabel}
         </text>
-        <text x="38.5" y="476" fill="#444746" fontFamily={FONT} fontSize="12.5" fontWeight="400">
+        <text x="34.5" y="450" fill="#444746" fontFamily={FONT} fontSize="13.5" fontWeight="400">
           {d.upiTxnId}
         </text>
 
         {/* 2. To Account */}
-        <text x="38.5" y="512" fill="#1F1F1F" fontFamily={FONT} fontSize="14" fontWeight="500">
+        <text x="34.5" y="490" fill="#1F1F1F" fontFamily={FONT} fontSize="14.5" fontWeight="500">
           {d.toAccountLabel}
         </text>
-        <text x="38.5" y="534" fill="#444746" fontFamily={FONT} fontSize="12.5" fontWeight="400">
+        <text x="34.5" y="512" fill="#444746" fontFamily={FONT} fontSize="13.5" fontWeight="400">
           {d.toUpiText}
         </text>
 
         {/* 3. From Account */}
-        <text x="38.5" y="570" fill="#1F1F1F" fontFamily={FONT} fontSize="14" fontWeight="500">
+        <text x="34.5" y="552" fill="#1F1F1F" fontFamily={FONT} fontSize="14.5" fontWeight="500">
           {d.fromAccountLabel}
         </text>
-        <text x="38.5" y="592" fill="#444746" fontFamily={FONT} fontSize="12.5" fontWeight="400">
+        <text x="34.5" y="574" fill="#444746" fontFamily={FONT} fontSize="13.5" fontWeight="400">
           {d.fromUpiText}
         </text>
 
         {/* 4. Google Transaction ID */}
-        <text x="38.5" y="628" fill="#1F1F1F" fontFamily={FONT} fontSize="14" fontWeight="500">
+        <text x="34.5" y="614" fill="#1F1F1F" fontFamily={FONT} fontSize="14.5" fontWeight="500">
           {d.googleTxnLabel}
         </text>
-        <text x="38.5" y="650" fill="#444746" fontFamily={FONT} fontSize="12.5" fontWeight="400">
+        <text x="34.5" y="636" fill="#444746" fontFamily={FONT} fontSize="13.5" fontWeight="400">
           {d.googleTxnId}
         </text>
 
         {/* Footer Disclaimer */}
         <text
           x="196.5"
-          y="703"
+          y="694"
           textAnchor="middle"
-          fill="#1F1F1F"
+          fill="#444746"
           fontFamily={FONT}
           fontSize="11.5"
           fontWeight="400"
@@ -276,9 +280,9 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
         </text>
         <text
           x="196.5"
-          y="719"
+          y="710"
           textAnchor="middle"
-          fill="#1F1F1F"
+          fill="#444746"
           fontFamily={FONT}
           fontSize="11.5"
           fontWeight="400"
@@ -291,15 +295,15 @@ export function ReceiptSvg({ data = DEFAULT_RECEIPT_DATA, svgRef }) {
           <image
             href={d.footerLogoUrl}
             x="168"
-            y="730"
+            y="724"
             width="58"
             height="42"
             preserveAspectRatio="xMidYMid meet"
           />
         ) : (
           <text
-            x="197"
-            y="756"
+            x="196.5"
+            y="750"
             textAnchor="middle"
             fill="#5F6368"
             fontFamily={FONT}
@@ -343,7 +347,7 @@ export default function EditableReceiptGenerator({ initialData }) {
 
     const img = new Image();
     img.onload = () => {
-      const scale = 3; // High-res PNG
+      const scale = 3;
       const canvas = document.createElement("canvas");
       canvas.width = 393 * scale;
       canvas.height = 772 * scale;
@@ -362,7 +366,6 @@ export default function EditableReceiptGenerator({ initialData }) {
 
   return (
     <div className="mx-auto grid max-w-4xl gap-6 p-4 md:grid-cols-2">
-      {/* Live Receipt Preview */}
       <div className="flex flex-col items-center gap-3">
         <ReceiptSvg data={form} svgRef={svgRef} />
         <button
@@ -374,7 +377,6 @@ export default function EditableReceiptGenerator({ initialData }) {
         </button>
       </div>
 
-      {/* Edit All Fields */}
       <div className="space-y-3 rounded-2xl border border-[#E0E3E7] bg-white p-4">
         <h3 className="text-[16px] font-semibold text-[#1F1F1F]">Edit Receipt Details</h3>
 
