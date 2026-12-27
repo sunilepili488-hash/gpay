@@ -18,7 +18,7 @@ export const Route = createFileRoute("/receipt/$id")({
 function formatReceiptDateTime(dateISO) {
   try {
     const d = new Date(dateISO);
-    if (Number.isNaN(d.getTime())) return "17 Nov 2025, 6:26 pm";
+    if (Number.isNaN(d.getTime())) return "25 Dec 2026, 12:51 pm";
     const day = d.getDate();
     const month = d.toLocaleString("en-US", { month: "short" });
     const year = d.getFullYear();
@@ -27,7 +27,7 @@ function formatReceiptDateTime(dateISO) {
       .toLowerCase();
     return `${day} ${month} ${year}, ${time}`;
   } catch {
-    return "17 Nov 2025, 6:26 pm";
+    return "25 Dec 2026, 12:51 pm";
   }
 }
 
@@ -92,12 +92,14 @@ function ReceiptPage() {
     const myUpi = profile?.upiId || "demouser@okicici";
 
     return {
+      direction: transaction.direction || "out",
       avatarText: custom.avatarText || (contact.name || "U").trim().charAt(0).toUpperCase(),
       avatarBg: custom.avatarBg || contact.color || "#C2175B",
       avatarUrl: custom.avatarUrl ?? contact.photo ?? "",
       toTitle: custom.toTitle || `${isIn ? "From" : "To"} ${contact.name || "User"}`,
+      phone: custom.phone !== undefined ? custom.phone : contact.phone || "+91 ••••• •2300",
       currency: custom.currency || "₹",
-      amount: custom.amount || formatReceiptAmount(transaction.amount),
+      amount: custom.customAmount || custom.amount || formatReceiptAmount(transaction.amount),
       status: custom.status || transaction.status || "Completed",
       dateTime: custom.dateTime || formatReceiptDateTime(transaction.dateISO),
       bankHeader: custom.bankHeader || `ICICI Bank •••• ${bankLast4}`,
@@ -122,6 +124,10 @@ function ReceiptPage() {
         custom.footerLine1 || "Payments may take up to 3 working days to be reflected",
       footerLine2: custom.footerLine2 || "in your account",
       footerLogoUrl: custom.footerLogoUrl || "",
+      statusWeight: custom.statusWeight ?? 500,
+      priceSize: custom.priceSize ?? 52,
+      textSize: custom.textSize ?? 14.5,
+      cardExtraHeight: custom.cardExtraHeight ?? 0,
     };
   }, [transaction, contact, profile, appName]);
 
@@ -173,6 +179,10 @@ function ReceiptPage() {
   const download = async () => {
     try {
       if (!receiptImage && svgRef.current) {
+        const vb = svgRef.current.viewBox.baseVal;
+        const w = vb?.width || 393;
+        const h = vb?.height || 772;
+
         const serializer = new XMLSerializer();
         const svgStr = serializer.serializeToString(svgRef.current);
         const svgBlob = new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" });
@@ -183,8 +193,8 @@ function ReceiptPage() {
           img.onload = () => {
             const scale = 3;
             const canvas = document.createElement("canvas");
-            canvas.width = 393 * scale;
-            canvas.height = 772 * scale;
+            canvas.width = w * scale;
+            canvas.height = h * scale;
             const ctx = canvas.getContext("2d");
             ctx.scale(scale, scale);
             ctx.drawImage(img, 0, 0);
