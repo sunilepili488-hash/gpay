@@ -1,12 +1,10 @@
-
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import html2canvas from "html2canvas";
 import { Download, MoreVertical } from "lucide-react";
 import BackButton from "@/components/demo/BackButton";
 import ReceiptActions from "@/components/receipt/ReceiptActions";
-import ReceiptHeader from "@/components/receipt/ReceiptHeader";
-import ReceiptDetails from "@/components/receipt/ReceiptDetails";
+import { ReceiptSvg } from "@/components/receipt/EditableReceiptSvg";
 import { useDemo, findContact } from "@/lib/demo/store";
 import { useCustomize } from "@/lib/demo/customize";
 import { demoToast } from "@/lib/demo/toast";
@@ -17,16 +15,40 @@ export const Route = createFileRoute("/receipt/$id")({
   component: ReceiptPage,
 });
 
+function formatReceiptDateTime(dateISO) {
+  try {
+    const d = new Date(dateISO);
+    if (Number.isNaN(d.getTime())) return "17 Nov 2025, 6:26 pm";
+    const day = d.getDate();
+    const month = d.toLocaleString("en-US", { month: "short" });
+    const year = d.getFullYear();
+    const time = d
+      .toLocaleString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })
+      .toLowerCase();
+    return `${day} ${month} ${year}, ${time}`;
+  } catch {
+    return "17 Nov 2025, 6:26 pm";
+  }
+}
+
+function formatReceiptAmount(amount) {
+  const num = Number(amount);
+  if (Number.isNaN(num)) return String(amount || "0");
+  return Number.isInteger(num)
+    ? num.toLocaleString("en-IN")
+    : num.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
 function ReceiptPage() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
   const { transactions, contacts, hydrated } = useDemo();
-  const { layout } = useCustomize();
+  const { layout, profile, appName } = useCustomize();
   const receipt = layout.receipt;
 
-  const [expanded, setExpanded] = useState(true);
   const [scrolled, setScrolled] = useState(false);
   const captureRef = useRef(null);
+  const svgRef = useRef(null);
 
   useEffect(() => {
     let frame = 0;
@@ -51,6 +73,57 @@ function ReceiptPage() {
   }, []);
 
   const transaction = transactions.find((t) => t.id === id);
+
+  const contact = useMemo(
+    () => (transaction ? findContact(contacts, transaction.contactId) : null),
+    [contacts, transaction]
+  );
+
+  const svgData = useMemo(() => {
+    if (!transaction || !contact) return null;
+
+    const custom = transaction.receiptData || {};
+    const isIn = transaction.direction === "in";
+    const bankLast4 = transaction.bankLast4 || transaction.accountLast4 || "2020";
+    const appLabel = appName || "Google Pay";
+    const contactUpi =
+      contact.upiId ||
+      `${(contact.name || "user").toLowerCase().replace(/[^a-z0-9]/g, "")}@okicici`;
+    const myUpi = profile?.upiId || "demouser@okicici";
+
+    return {
+      avatarText: custom.avatarText || (contact.name || "U").trim().charAt(0).toUpperCase(),
+      avatarBg: custom.avatarBg || contact.color || "#C2175B",
+      avatarUrl: custom.avatarUrl ?? contact.photo ?? "",
+      toTitle: custom.toTitle || `${isIn ? "From" : "To"} ${contact.name || "User"}`,
+      currency: custom.currency || "₹",
+      amount: custom.amount || formatReceiptAmount(transaction.amount),
+      status: custom.status || transaction.status || "Completed",
+      dateTime: custom.dateTime || formatReceiptDateTime(transaction.dateISO),
+      bankHeader: custom.bankHeader || `ICICI Bank •••• ${bankLast4}`,
+      bankLogoUrl: custom.bankLogoUrl || "",
+      upiTxnLabel: custom.upiTxnLabel || "UPI transaction ID",
+      upiTxnId: custom.upiTxnId || transaction.referenceId || "114287233868",
+      toAccountLabel:
+        custom.toAccountLabel ||
+        (isIn
+          ? `To: ${profile?.name || "Your Bank"} •••• ${bankLast4}`
+          : `To: ${contact.fullBankingName || contact.name || "SBI Bank"}`),
+      toUpiText: custom.toUpiText || `${appLabel} • ${isIn ? myUpi : contactUpi}`,
+      fromAccountLabel:
+        custom.fromAccountLabel ||
+        (isIn
+          ? `From: ${contact.fullBankingName || contact.name || "Sender"}`
+          : `From: ICICI Bank •••• ${bankLast4}`),
+      fromUpiText: custom.fromUpiText || `${appLabel} • ${isIn ? contactUpi : myUpi}`,
+      googleTxnLabel: custom.googleTxnLabel || "Google transaction ID",
+      googleTxnId: custom.googleTxnId || transaction.demoTxnId || "CICAgUihmcn3Dg",
+      footerLine1:
+        custom.footerLine1 || "Payments may take up to 3 working days to be reflected",
+      footerLine2: custom.footerLine2 || "in your account",
+      footerLogoUrl: custom.footerLogoUrl || "",
+    };
+  }, [transaction, contact, profile, appName]);
 
   if (!hydrated) {
     return (
@@ -93,12 +166,42 @@ function ReceiptPage() {
     );
   }
 
-  const contact = findContact(contacts, transaction.contactId);
   const transactionImage = getTransactionReceiptAsset(transaction.id);
-  const receiptImage = transaction.receiptImage || transactionImage || contact.receiptImage || receipt.image;
+  const receiptImage =
+    transaction.receiptImage || transactionImage || contact.receiptImage || receipt.image;
 
   const download = async () => {
     try {
+      if (!receiptImage && svgRef.current) {
+        const serializer = new XMLSerializer();
+        const svgStr = serializer.serializeToString(svgRef.current);
+        const svgBlob = new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(svgBlob);
+
+        await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = 3;
+            const canvas = document.createElement("canvas");
+            canvas.width = 393 * scale;
+            canvas.height = 772 * scale;
+            const ctx = canvas.getContext("2d");
+            ctx.scale(scale, scale);
+            ctx.drawImage(img, 0, 0);
+            URL.revokeObjectURL(url);
+
+            const link = document.createElement("a");
+            link.download = `pay-receipt-${transaction.id}.png`;
+            link.href = canvas.toDataURL("image/png");
+            link.click();
+            resolve();
+          };
+          img.onerror = reject;
+          img.src = url;
+        });
+        return;
+      }
+
       const canvas = await html2canvas(captureRef.current, {
         backgroundColor: "#ffffff",
         scale: 2,
@@ -156,8 +259,7 @@ function ReceiptPage() {
       <div className="h-14" aria-hidden="true" />
 
       {/* Receipt content */}
-      <div ref={captureRef} className="bg-white px-4 pb-6 pt-2">
-       
+      <div ref={captureRef} className="flex justify-center bg-white px-2 pb-6 pt-1">
         {receiptImage ? (
           <img
             src={receiptImage}
@@ -165,25 +267,7 @@ function ReceiptPage() {
             className="mx-auto block h-auto w-full object-contain"
           />
         ) : (
-          <>
-            <ReceiptHeader
-              transaction={transaction}
-              contact={contact}
-              receipt={receipt}
-            />
-
-            <ReceiptDetails
-              transaction={transaction}
-              contact={contact}
-              receipt={receipt}
-              expanded={expanded}
-              onToggle={() => setExpanded((value) => !value)}
-            />
-
-            <p className="mt-6 text-center text-[13px] font-medium text-[#5F6368]">
-              No real payment was made
-            </p>
-          </>
+          <ReceiptSvg data={svgData} svgRef={svgRef} />
         )}
       </div>
 
