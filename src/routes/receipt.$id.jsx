@@ -18,7 +18,7 @@ export const Route = createFileRoute("/receipt/$id")({
 function formatReceiptDateTime(dateISO) {
   try {
     const d = new Date(dateISO);
-    if (Number.isNaN(d.getTime())) return "25 Dec 2026, 12:51 pm";
+    if (Number.isNaN(d.getTime())) return "23 Nov 2026, 10:43 am";
     const day = d.getDate();
     const month = d.toLocaleString("en-US", { month: "short" });
     const year = d.getFullYear();
@@ -27,7 +27,7 @@ function formatReceiptDateTime(dateISO) {
       .toLowerCase();
     return `${day} ${month} ${year}, ${time}`;
   } catch {
-    return "25 Dec 2026, 12:51 pm";
+    return "23 Nov 2026, 10:43 am";
   }
 }
 
@@ -94,7 +94,7 @@ function ReceiptPage() {
     return {
       direction: transaction.direction || "out",
       avatarText: custom.avatarText || (contact.name || "U").trim().charAt(0).toUpperCase(),
-      avatarBg: custom.avatarBg || contact.color || "#C2175B",
+      avatarBg: custom.avatarBg || contact.color || "#5C6BC0",
       avatarUrl: custom.avatarUrl ?? contact.photo ?? "",
       toTitle: custom.toTitle || `${isIn ? "From" : "To"} ${contact.name || "User"}`,
       phone: custom.phone !== undefined ? custom.phone : contact.phone || "+91 ••••• •2300",
@@ -124,6 +124,10 @@ function ReceiptPage() {
         custom.footerLine1 || "Payments may take up to 3 working days to be reflected",
       footerLine2: custom.footerLine2 || "in your account",
       footerLogoUrl: custom.footerLogoUrl || "",
+      topPadding: custom.topPadding ?? 20,
+      avatarSize: custom.avatarSize ?? 60,
+      nameSize: custom.nameSize ?? 16,
+      nameGap: custom.nameGap ?? 24,
       statusWeight: custom.statusWeight ?? 500,
       priceSize: custom.priceSize ?? 52,
       textSize: custom.textSize ?? 14.5,
@@ -269,7 +273,7 @@ function ReceiptPage() {
       <div className="h-14" aria-hidden="true" />
 
       {/* Receipt content */}
-      <div ref={captureRef} className="flex justify-center bg-white px-2 pb-6 pt-1">
+      <div ref={captureRef} className="flex justify-center bg-white px-2 pb-6 pt-0">
         {receiptImage ? (
           <img
             src={receiptImage}
