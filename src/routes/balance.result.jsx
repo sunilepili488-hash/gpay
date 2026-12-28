@@ -1,14 +1,20 @@
+import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ChevronRight, MoreVertical } from "lucide-react";
 import BackButton from "@/components/demo/BackButton";
 import TransactionRow from "@/components/tx/TransactionRow";
 import { useDemo, findContact } from "@/lib/demo/store";
 import {
+  DEFAULT_BALANCE_STYLE,
   findMoneyAccount,
   formatIndianBalance,
   useMoneyConfig,
 } from "@/lib/demo/moneyConfig";
+import { getGlobalUpiLogo } from "@/components/receipt/EditableReceiptSvg";
 import { demoToast } from "@/lib/demo/toast";
+
+const GOOGLE_SANS =
+  '"Google Sans", "Product Sans", "Plus Jakarta Sans", "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
 export const Route = createFileRoute("/balance/result")({
   validateSearch: (search) => ({
@@ -53,35 +59,126 @@ function BalanceResultPage() {
   const { account: accountKey } = Route.useSearch();
   const account = findMoneyAccount(accountKey, config.accounts);
 
+  const style = { ...DEFAULT_BALANCE_STYLE, ...(config.balanceStyle || {}) };
+  const [scrolled, setScrolled] = useState(false);
+  const [showHeaderTitle, setShowHeaderTitle] = useState(false);
+  const [logoError, setLogoError] = useState(false);
+
+  const footerLogo = style.footerLogoUrl || getGlobalUpiLogo() || "/upi-logo.png";
+
+  useEffect(() => {
+    setLogoError(false);
+  }, [footerLogo]);
+
+  useEffect(() => {
+    let frame = 0;
+
+    const measure = () => {
+      frame = 0;
+      const node = document.scrollingElement || document.documentElement;
+      const y = node?.scrollTop || window.scrollY || 0;
+      setScrolled(y > 8);
+      setShowHeaderTitle(y > 38);
+    };
+
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+
+    window.addEventListener("scroll", schedule, { passive: true });
+    measure();
+
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+
   const recent = [...transactions]
     .sort((a, b) => String(b.dateISO).localeCompare(String(a.dateISO)))
     .slice(0, 8);
 
+  const formatted = formatIndianBalance(account.balance);
+  const amountNumber = formatted.replace(/^₹/, "");
+
+  const balanceWeight = Number(style.balanceWeight) || 400;
+  const balanceColor =
+    balanceWeight >= 600 ? "#0D0D0D" : balanceWeight >= 500 ? "#161616" : "#1F1F1F";
+
+  const sideGap = Number(style.cardSideGap ?? 16);
+  const cardMinHeight = Math.max(124, 158 + (Number(style.cardExtraHeight) || 0));
+  const historyGap = Number(style.historyGap ?? 28);
+  const footerLogoSize = Number(style.footerLogoSize) || 28;
+
   return (
-    <div className="anim-slide min-h-[100dvh] bg-white pb-10">
-      {/* Top Bar */}
-      <div className="flex h-14 items-center justify-between px-2">
-        <BackButton fallback="/money" />
-        <button
-          type="button"
-          aria-label="More options"
-          onClick={() => demoToast()}
-          className="press grid h-11 w-11 place-items-center rounded-full"
+    <div className="anim-slide min-h-[100dvh] bg-white pb-12">
+      {/* Fixed Sticky Header (same grey transition as Receipt page) */}
+      <div className="fixed inset-x-0 top-0 z-[100] mx-auto w-full max-w-[430px]">
+        <div
+          className={`flex h-14 w-full items-center justify-between px-2 transition-[background-color,box-shadow] duration-200 ${
+            scrolled
+              ? "bg-[#EEF1F6] shadow-[0_1px_4px_rgba(0,0,0,0.08)]"
+              : "bg-white shadow-none"
+          }`}
         >
-          <MoreVertical size={22} className="text-[#1F1F1F]" />
-        </button>
+          <div className="flex min-w-0 items-center gap-1">
+            <BackButton fallback="/money" />
+            <span
+              className={`truncate text-[20px] font-normal text-[#1F1F1F] transition-all duration-200 ${
+                showHeaderTitle
+                  ? "translate-y-0 opacity-100"
+                  : "pointer-events-none translate-y-1.5 opacity-0"
+              }`}
+              style={{ fontFamily: GOOGLE_SANS }}
+            >
+              Bank balance
+            </span>
+          </div>
+
+          <button
+            type="button"
+            aria-label="More options"
+            onClick={() => demoToast()}
+            className="press grid h-11 w-11 shrink-0 place-items-center rounded-full"
+          >
+            <MoreVertical size={22} className="text-[#1F1F1F]" />
+          </button>
+        </div>
       </div>
 
-      {/* Heading */}
-      <h1 className="px-4 pt-1 text-[28px] font-normal leading-tight text-[#1F1F1F]">
+      {/* Space for fixed header */}
+      <div className="h-14" aria-hidden="true" />
+
+      {/* Main Heading (hides smoothly when moved into header on scroll) */}
+      <h1
+        className={`px-4 pt-1 text-[28px] font-normal leading-tight text-[#1F1F1F] transition-opacity duration-200 ${
+          showHeaderTitle ? "opacity-0" : "opacity-100"
+        }`}
+        style={{ fontFamily: GOOGLE_SANS }}
+      >
         Bank balance
       </h1>
 
-      {/* Balance Card (2nd image style) */}
-      <div className="mt-5 px-4">
-        <div className="rounded-[20px] bg-[#F4F6FA] px-5 py-6">
-          <p className="break-all text-[38px] font-normal leading-tight tracking-[-0.02em] text-[#1F1F1F]">
-            {formatIndianBalance(account.balance)}
+      {/* Grey Balance Card */}
+      <div
+        className="mt-5"
+        style={{ paddingLeft: sideGap, paddingRight: sideGap }}
+      >
+        <div
+          className="flex flex-col justify-between rounded-[20px] bg-[#F4F6FA] px-5 py-6"
+          style={{ minHeight: cardMinHeight }}
+        >
+          <p
+            className="break-all leading-tight tracking-[-0.02em]"
+            style={{
+              fontFamily: GOOGLE_SANS,
+              fontWeight: balanceWeight,
+              color: balanceColor,
+              fontOpticalSizing: "auto",
+            }}
+          >
+            <span className="mr-0.5 align-baseline text-[30px]">₹</span>
+            <span className="text-[38px]">{amountNumber}</span>
           </p>
 
           <div className="mt-5 flex items-end justify-between gap-3">
@@ -101,8 +198,14 @@ function BalanceResultPage() {
       </div>
 
       {/* Transaction History */}
-      <div className="mt-7 flex items-center justify-between px-4">
-        <h2 className="text-[22px] font-normal text-[#1F1F1F]">
+      <div
+        className="flex items-center justify-between px-4"
+        style={{ marginTop: historyGap }}
+      >
+        <h2
+          className="text-[22px] font-normal text-[#1F1F1F]"
+          style={{ fontFamily: GOOGLE_SANS }}
+        >
           Transaction history
         </h2>
         <button
@@ -123,6 +226,31 @@ function BalanceResultPage() {
           />
         ))}
       </div>
+
+      {/* Bottom Centered Small UPI Logo */}
+      {style.showFooterLogo ? (
+        <div className="mt-8 flex justify-center px-4">
+          {footerLogo && !logoError ? (
+            <img
+              src={footerLogo}
+              alt="UPI"
+              onError={() => setLogoError(true)}
+              style={{ height: footerLogoSize, width: "auto" }}
+              className="max-w-[200px] object-contain"
+            />
+          ) : (
+            <span
+              className="font-bold tracking-[1.5px] text-[#5F6368]"
+              style={{
+                fontFamily: GOOGLE_SANS,
+                fontSize: Math.max(12, Math.round(footerLogoSize * 0.55)),
+              }}
+            >
+              UPI
+            </span>
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }
