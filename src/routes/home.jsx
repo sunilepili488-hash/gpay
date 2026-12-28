@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { History } from "lucide-react";
 import HomeBanner from "@/components/home/HomeBanner";
-import { pullMoneyConfigFromCloud } from "@/lib/demo/moneyConfig";
 import QuickActions from "@/components/home/QuickActions";
 import ChipRow from "@/components/home/ChipRow";
 import SendMoney from "@/components/home/SendMoney";
@@ -16,6 +15,7 @@ import ScanPill from "@/components/demo/ScanPill";
 import AppIcon from "@/components/demo/AppIcon";
 import { useCustomize } from "@/lib/demo/customize";
 import { DEFAULT_LAYOUT } from "@/lib/demo/layoutDefaults";
+import { pullMoneyConfigFromCloud } from "@/lib/demo/moneyConfig";
 
 export const Route = createFileRoute("/home")({
   head: () => ({ meta: [{ title: "Pay – Home" }] }),
@@ -33,13 +33,13 @@ function HomePage() {
   const [txRect, setTxRect] = useState(null);
 
   useEffect(() => {
+    pullMoneyConfigFromCloud();
+  }, []);
+
+  useEffect(() => {
     let frame = 0;
     let hidden = false;
     setPillVisible(true);
-
-    useEffect(() => {
-    pullMoneyConfigFromCloud();
-  }, []);
 
     const measure = () => {
       frame = 0;
@@ -86,7 +86,7 @@ function HomePage() {
     return () => {
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
-      window.removeEventListener("touchend", schedule);
+      window.removeEventListener("touchend", schedule, { passive: true });
       window.removeEventListener("scrollend", schedule);
       window.removeEventListener("load", schedule);
       observer.disconnect();
