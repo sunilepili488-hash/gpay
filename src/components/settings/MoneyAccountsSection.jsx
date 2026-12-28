@@ -2,7 +2,11 @@ import { useState } from "react";
 import { ChevronDown, ChevronUp, ImageUp, Landmark, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
-import { useMoneyConfig } from "@/lib/demo/moneyConfig";
+import {
+  formatIndianBalance,
+  sanitizeBalanceInput,
+  useMoneyConfig,
+} from "@/lib/demo/moneyConfig";
 import { fileToPngDataUrl } from "@/lib/demo/image";
 import { demoToast } from "@/lib/demo/toast";
 
@@ -10,6 +14,7 @@ const EMPTY_ACCOUNT = {
   bankName: "",
   last4: "",
   accountType: "Savings account",
+  balance: "23780.50",
   logoUrl: "",
   color: "#1B85C7",
 };
@@ -33,6 +38,7 @@ export default function MoneyAccountsSection() {
       bankName: acc.bankName || "",
       last4: acc.last4 || "",
       accountType: acc.accountType || "Savings account",
+      balance: acc.balance !== undefined ? String(acc.balance) : "23780.50",
       logoUrl: acc.logoUrl || "",
       color: acc.color || "#1B85C7",
     });
@@ -68,8 +74,9 @@ export default function MoneyAccountsSection() {
     const clean = {
       id: editingId || `acc-${Date.now().toString(36)}`,
       bankName,
-      last4: form.last4.trim().slice(0, 6),
+      last4: form.last4.trim().slice(0, 4),
       accountType: form.accountType.trim() || "Savings account",
+      balance: sanitizeBalanceInput(form.balance) || "0",
       logoUrl: form.logoUrl || "",
       color: form.color || "#1B85C7",
     };
@@ -116,7 +123,7 @@ export default function MoneyAccountsSection() {
           <div>
             <p className="text-[15px] font-medium text-[#1F1F1F]">Money page: Banks &amp; CIBIL</p>
             <p className="text-[12px] text-[#5F6368]">
-              Add/remove bank accounts ({config.accounts.length}) &amp; edit CIBIL score
+              Add/remove bank accounts ({config.accounts.length}), set balances &amp; CIBIL
             </p>
           </div>
         </div>
@@ -155,7 +162,9 @@ export default function MoneyAccountsSection() {
                       <p className="truncate text-[14px] font-medium text-[#1F1F1F]">
                         {acc.bankName} {acc.last4 ? `••••${acc.last4}` : ""}
                       </p>
-                      <p className="text-[11px] text-[#5F6368]">{acc.accountType}</p>
+                      <p className="text-[11px] text-[#5F6368]">
+                        {acc.accountType} · {formatIndianBalance(acc.balance)}
+                      </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
                       <button
@@ -203,9 +212,13 @@ export default function MoneyAccountsSection() {
                     <span className="text-[11px] text-[#5F6368]">Last 4 digits</span>
                     <input
                       type="text"
+                      inputMode="numeric"
                       value={form.last4}
                       onChange={(e) =>
-                        setForm((p) => ({ ...p, last4: e.target.value.replace(/[^\d]/g, "").slice(0, 4) }))
+                        setForm((p) => ({
+                          ...p,
+                          last4: e.target.value.replace(/[^\d]/g, "").slice(0, 4),
+                        }))
                       }
                       placeholder="1819"
                       className="mt-0.5 h-9 w-full rounded-[10px] border border-[#C4C7C5] bg-white px-2.5 text-[13px] outline-none focus:border-[#0B57D0]"
@@ -222,6 +235,25 @@ export default function MoneyAccountsSection() {
                     />
                   </label>
                 </div>
+
+                <label className="block">
+                  <span className="text-[11px] text-[#5F6368]">
+                    Bank Balance ₹ (max 7 digits, e.g. 23780.50)
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={form.balance}
+                    onChange={(e) =>
+                      setForm((p) => ({
+                        ...p,
+                        balance: sanitizeBalanceInput(e.target.value),
+                      }))
+                    }
+                    placeholder="23780.50"
+                    className="mt-0.5 h-9 w-full rounded-[10px] border border-[#C4C7C5] bg-white px-2.5 text-[13px] outline-none focus:border-[#0B57D0]"
+                  />
+                </label>
 
                 <div className="flex items-center gap-2">
                   <label className="press flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[#C4C7C5] bg-white px-2 text-[12px] font-medium text-[#0B57D0]">
