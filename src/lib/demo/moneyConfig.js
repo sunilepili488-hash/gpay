@@ -3,6 +3,17 @@ import { useEffect, useState } from "react";
 const STORAGE_KEY = "pay.moneyConfig.v1";
 const EVENT_NAME = "pay:money-config-changed";
 
+export const DEFAULT_BALANCE_STYLE = {
+  cardSideGap: 16,
+  cardExtraHeight: 0,
+  balanceWeight: 400,
+  historyGap: 28,
+  showFooterLogo: true,
+  footerLogoUrl: "",
+  footerLogoSvg: "",
+  footerLogoSize: 28,
+};
+
 export const DEFAULT_MONEY_CONFIG = {
   accounts: [
     {
@@ -22,6 +33,7 @@ export const DEFAULT_MONEY_CONFIG = {
     rightText: "Learn why",
   },
   pinUpiLogoUrl: "",
+  balanceStyle: { ...DEFAULT_BALANCE_STYLE },
 };
 
 export function loadMoneyConfig() {
@@ -40,6 +52,10 @@ export function loadMoneyConfig() {
       accounts,
       cibil: { ...DEFAULT_MONEY_CONFIG.cibil, ...(parsed.cibil || {}) },
       pinUpiLogoUrl: parsed.pinUpiLogoUrl || "",
+      balanceStyle: {
+        ...DEFAULT_BALANCE_STYLE,
+        ...(parsed.balanceStyle || {}),
+      },
     };
   } catch {
     return DEFAULT_MONEY_CONFIG;
