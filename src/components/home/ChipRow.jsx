@@ -46,7 +46,13 @@ export default function ChipRow() {
       {chips.map(({ id, title, subtitle, icon, green, blue, onClick }) => (
         <button
           key={id}
-          id={id === "chip.transactions" ? "chip-transactions-btn" : undefined}
+          id={
+            id === "chip.transactions"
+              ? "chip-transactions-btn"
+              : id === "chip.balance"
+                ? "chip-balance-btn"
+                : undefined
+          }
           type="button"
           onClick={onClick}
           className="press flex h-14 shrink-0 snap-start items-center gap-2 rounded-full border border-[#C4C7C5] bg-white pl-2 pr-4"
