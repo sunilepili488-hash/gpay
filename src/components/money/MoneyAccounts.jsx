@@ -58,9 +58,26 @@ function CibilGaugeIcon() {
 }
 
 export default function MoneyAccounts() {
-  const navigate = useNavigate();
+ const { config, isReady } = useMoneyConfig();
   const { config } = useMoneyConfig();
   const { accounts, cibil } = config;
+
+  if (!isReady) {
+    return (
+      <section className="mt-4 px-4" aria-busy="true">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5">
+            <div className="h-11 w-11 animate-pulse rounded-full bg-[#EEF1F6]" />
+            <div className="space-y-2">
+              <div className="h-4 w-40 animate-pulse rounded bg-[#EEF1F6]" />
+              <div className="h-3.5 w-24 animate-pulse rounded bg-[#EEF1F6]" />
+            </div>
+          </div>
+          <div className="h-4 w-24 animate-pulse rounded bg-[#EEF1F6]" />
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="mt-4 px-4">
