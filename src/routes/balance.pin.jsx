@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Check, Delete, Info, X } from "lucide-react";
+import { Check } from "lucide-react";
 import { findMoneyAccount, useMoneyConfig } from "@/lib/demo/moneyConfig";
 import { getGlobalUpiLogo } from "@/components/receipt/EditableReceiptSvg";
 
@@ -19,7 +19,7 @@ function BalancePinPage() {
   const account = findMoneyAccount(accountKey, config.accounts);
 
   const [pin, setPin] = useState("");
-  const upiLogo = getGlobalUpiLogo();
+  const upiLogo = config.pinUpiLogoUrl || getGlobalUpiLogo();
 
   const pressDigit = (d) => {
     setPin((prev) => (prev.length < 6 ? prev + d : prev));
@@ -34,141 +34,152 @@ function BalancePinPage() {
     navigate({ to: "/balance/result", search: { account: account.id } });
   };
 
-  const handleClose = () => {
-    if (window.history.length > 1) {
-      window.history.back();
-    } else {
-      navigate({ to: "/money" });
-    }
-  };
-
-  const accountTypeShort = (account.accountType || "SAVINGS")
-    .replace(/\s*account$/i, "")
-    .toUpperCase();
-
   return (
-    <div className="anim-slide flex min-h-[100dvh] flex-col justify-between bg-[#F7F9FC]">
-      {/* Top Section */}
+    <div className="anim-slide flex min-h-[100dvh] flex-col justify-between bg-[#F7F8FA]">
+      {/* Top Header + PIN Section */}
       <div>
-        {/* UPI Logo & Close Row */}
-        <div className="flex items-center justify-between px-4 pt-3">
-          {upiLogo ? (
-            <img src={upiLogo} alt="UPI" className="h-6 w-auto object-contain" />
-          ) : (
-            <span className="flex items-center gap-1 text-[20px] font-bold italic tracking-tight text-[#444746]">
-              UPI
-              <span className="inline-block h-0 w-0 border-y-[6px] border-l-[7px] border-y-transparent border-l-[#F57C00]" />
-              <span className="-ml-1 inline-block h-0 w-0 border-y-[6px] border-l-[7px] border-y-transparent border-l-[#2E7D32]" />
-            </span>
-          )}
+        {/* Bank Name + UPI Logo Header */}
+        <div className="flex items-start justify-between bg-[#F2F3F5] px-4 pb-3 pt-3.5">
+          <div className="min-w-0 pr-3">
+            <p className="truncate text-[16px] font-medium leading-tight text-[#202124]">
+              {account.bankName}
+            </p>
+            <p className="mt-1 text-[17px] font-normal tracking-wide text-[#202124]">
+              XXXX{account.last4 || "0000"}
+            </p>
+          </div>
 
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label="Close"
-            className="press grid h-10 w-10 place-items-center rounded-full text-[#444746]"
-          >
-            <X size={24} strokeWidth={1.8} />
-          </button>
+          <div className="shrink-0 pt-0.5">
+            {upiLogo ? (
+              <img
+                src={upiLogo}
+                alt="UPI"
+                className="h-10 max-w-[110px] object-contain"
+              />
+            ) : (
+              <div className="flex flex-col items-end">
+                <span className="flex items-center text-[24px] font-extrabold italic leading-none tracking-tight text-[#444746]">
+                  UPI
+                  <span className="ml-0.5 inline-block h-0 w-0 border-y-[8px] border-l-[9px] border-y-transparent border-l-[#F57C00]" />
+                  <span className="-ml-1 inline-block h-0 w-0 border-y-[8px] border-l-[9px] border-y-transparent border-l-[#2E7D32]" />
+                </span>
+                <span className="mt-0.5 text-[6.5px] font-semibold tracking-wider text-[#5F6368]">
+                  UNIFIED PAYMENTS INTERFACE
+                </span>
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Account Subtitle */}
-        <p className="mt-1 px-4 text-[13px] font-medium text-[#5F6368]">
-          {accountTypeShort}: {account.bankName}
-          {account.last4 ? ` - ${account.last4}` : ""}
-        </p>
+        {/* Check Balance Strip */}
+        <div className="border-y border-[#E2E4E8] bg-[#E8EAEE] px-4 py-2.5">
+          <p className="text-[16px] font-normal text-[#202124]">Check Balance</p>
+        </div>
 
-        {/* Info Banner */}
-        <div className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-[14px] bg-[#E9EEF6] px-4 py-3.5">
-          <p className="text-[15px] font-medium leading-snug text-[#202124]">
-            You are checking your account
-            <br />
-            balance
+        {/* ENTER 6-DIGIT UPI PIN */}
+        <div className="mt-8 flex flex-col items-center px-5">
+          <p className="text-[14px] font-medium tracking-[0.04em] text-[#3C4043]">
+            ENTER 6-DIGIT UPI PIN
           </p>
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] border border-[#5F6368]/40 bg-white/60 text-[15px] font-semibold text-[#444746]">
-            ₹?
-          </span>
-        </div>
 
-        {/* Enter PIN Dots */}
-        <div className="mt-14 flex flex-col items-center px-6">
-          <p className="text-[15px] font-medium text-[#3C4043]">Enter your PIN</p>
-
-          <div className="mt-6 flex items-center gap-4">
+          {/* 6 Underline Slots */}
+          <div className="mt-10 flex w-full max-w-[330px] items-end justify-between gap-3">
             {[0, 1, 2, 3, 4, 5].map((idx) => {
               const filled = idx < pin.length;
+              const isCurrent = idx === pin.length;
               return (
-                <span
+                <div
                   key={idx}
-                  className={`h-4 w-4 rounded-full transition-colors ${
-                    filled
-                      ? "bg-[#1A56B8]"
-                      : "border-2 border-[#9AA0A6] bg-transparent"
-                  }`}
-                />
+                  className="flex flex-1 flex-col items-center justify-end"
+                >
+                  <div className="flex h-7 items-center justify-center">
+                    {filled ? (
+                      <span className="h-3.5 w-3.5 rounded-full bg-[#1F1F1F]" />
+                    ) : null}
+                  </div>
+                  <span
+                    className={`h-[2px] w-full rounded-full transition-colors ${
+                      isCurrent
+                        ? "bg-[#1F1F1F]"
+                        : filled
+                          ? "bg-[#5F6368]"
+                          : "bg-[#B8BDC4]"
+                    }`}
+                  />
+                </div>
               );
             })}
           </div>
 
-          <div className="mt-6">
-            <Check
-              size={22}
-              strokeWidth={2.2}
-              className={pin.length === 6 ? "text-[#1A56B8]" : "text-[#5F6368]"}
-            />
+          {/* Yellow Security Warning Banner */}
+          <div className="mt-16 flex w-full max-w-[340px] items-center gap-3 rounded-[16px] bg-[#F5E7BE] px-4 py-3.5">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#D99B00] text-[18px] font-bold text-white">
+              !
+            </span>
+            <p className="text-center text-[13.5px] font-medium leading-[1.35] text-[#3B3422]">
+              UPI PIN will keep your account secure from unauthorized access. Do
+              not share this PIN with anyone.
+            </p>
           </div>
         </div>
       </div>
 
-      {/* Bottom Security Note + Custom Keypad */}
-      <div>
-        <div className="mb-3 flex items-center justify-center gap-1.5 px-4 text-center text-[12px] text-[#5F6368]">
-          <Info size={14} className="shrink-0" />
-          <span>Never enter your UPI PIN to receive money</span>
-        </div>
-
-        <div className="bg-[#EEF2F7] px-3 pb-5 pt-3">
-          <div className="grid grid-cols-3 gap-2.5">
-            {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => (
-              <button
-                key={digit}
-                type="button"
-                onClick={() => pressDigit(digit)}
-                className="press flex h-[52px] items-center justify-center rounded-full bg-white text-[24px] font-normal text-[#1F1F1F] shadow-[0_1px_1px_rgba(0,0,0,0.04)]"
-              >
-                {digit}
-              </button>
-            ))}
-
-            {/* Backspace */}
+      {/* Bottom Flat NPCI Keypad */}
+      <div className="bg-[#EFEFEF] px-4 pb-5 pt-4">
+        <div className="grid grid-cols-3 gap-y-4">
+          {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => (
             <button
+              key={digit}
               type="button"
-              onClick={pressBackspace}
-              aria-label="Backspace"
-              className="press flex h-[52px] items-center justify-center rounded-full bg-[#D3DFEE] text-[#1F1F1F]"
+              onClick={() => pressDigit(digit)}
+              className="press flex h-14 items-center justify-center text-[28px] font-normal text-[#1A237E]"
             >
-              <Delete size={22} strokeWidth={1.8} />
+              {digit}
             </button>
+          ))}
 
-            {/* Zero */}
-            <button
-              type="button"
-              onClick={() => pressDigit("0")}
-              className="press flex h-[52px] items-center justify-center rounded-full bg-white text-[24px] font-normal text-[#1F1F1F] shadow-[0_1px_1px_rgba(0,0,0,0.04)]"
-            >
-              0
-            </button>
+          {/* Backspace */}
+          <button
+            type="button"
+            onClick={pressBackspace}
+            aria-label="Backspace"
+            className="press flex h-14 items-center justify-center"
+          >
+            <svg viewBox="0 0 28 20" className="h-6 w-8" aria-hidden="true">
+              <path
+                d="M9 1H25C26.1 1 27 1.9 27 3V17C27 18.1 26.1 19 25 19H9L1.5 10L9 1Z"
+                fill="#1A237E"
+              />
+              <path
+                d="M14 6.5L21 13.5M21 6.5L14 13.5"
+                stroke="#FFFFFF"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
 
-            {/* Blue Check Button */}
+          {/* Zero */}
+          <button
+            type="button"
+            onClick={() => pressDigit("0")}
+            className="press flex h-14 items-center justify-center text-[28px] font-normal text-[#1A237E]"
+          >
+            0
+          </button>
+
+          {/* Dark Blue Circle Tick Button */}
+          <div className="flex h-14 items-center justify-center">
             <button
               type="button"
               onClick={handleConfirm}
               disabled={pin.length < 6}
-              className={`press flex h-[52px] items-center justify-center rounded-full text-[16px] font-medium text-white transition-opacity ${
-                pin.length === 6 ? "bg-[#0B469B]" : "bg-[#0B469B]/45"
+              aria-label="Confirm PIN"
+              className={`press grid h-14 w-14 place-items-center rounded-full bg-[#1A237E] text-white transition-opacity ${
+                pin.length === 6 ? "opacity-100" : "opacity-60"
               }`}
             >
-              Check
+              <Check size={28} strokeWidth={2.6} />
             </button>
           </div>
         </div>
