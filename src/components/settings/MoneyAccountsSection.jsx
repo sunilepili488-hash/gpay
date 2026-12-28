@@ -65,6 +65,25 @@ export default function MoneyAccountsSection() {
     }
   };
 
+  const uploadPinUpiLogo = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      let dataUrl = "";
+      if (file.type === "image/svg+xml" || file.name.toLowerCase().endsWith(".svg")) {
+        const raw = await file.text();
+        dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(raw)}`;
+      } else {
+        dataUrl = await fileToPngDataUrl(file, 260);
+      }
+      updateConfig((prev) => ({ ...prev, pinUpiLogoUrl: dataUrl }));
+      toast.success("PIN screen UPI logo saved");
+    } catch {
+      demoToast("Could not upload UPI logo");
+    }
+  };
+
   const saveAccount = () => {
     const bankName = form.bankName.trim();
     if (!bankName) {
@@ -123,7 +142,7 @@ export default function MoneyAccountsSection() {
           <div>
             <p className="text-[15px] font-medium text-[#1F1F1F]">Money page: Banks &amp; CIBIL</p>
             <p className="text-[12px] text-[#5F6368]">
-              Add/remove bank accounts ({config.accounts.length}), set balances &amp; CIBIL
+              Add/remove bank accounts ({config.accounts.length}), balances, UPI logo &amp; CIBIL
             </p>
           </div>
         </div>
@@ -202,7 +221,7 @@ export default function MoneyAccountsSection() {
                     type="text"
                     value={form.bankName}
                     onChange={(e) => setForm((p) => ({ ...p, bankName: e.target.value }))}
-                    placeholder="State Bank of India"
+                    placeholder="Union Bank Of India"
                     className="mt-0.5 h-9 w-full rounded-[10px] border border-[#C4C7C5] bg-white px-2.5 text-[13px] outline-none focus:border-[#0B57D0]"
                   />
                 </label>
@@ -306,6 +325,47 @@ export default function MoneyAccountsSection() {
                 </div>
               </div>
             ) : null}
+          </div>
+
+          {/* PIN Screen UPI Logo Upload */}
+          <div className="border-t border-[#E5E7EB] pt-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[13px] font-medium text-[#1F1F1F]">PIN Screen UPI Logo</p>
+                <p className="text-[11px] text-[#5F6368]">
+                  Upload custom UPI logo image/SVG for the Check Balance PIN screen.
+                </p>
+              </div>
+              {config.pinUpiLogoUrl ? (
+                <img
+                  src={config.pinUpiLogoUrl}
+                  alt="UPI Logo"
+                  className="h-8 w-16 rounded border border-[#E0E3E7] object-contain p-0.5"
+                />
+              ) : null}
+            </div>
+
+            <div className="mt-2 flex items-center gap-2">
+              <label className="press flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[#C4C7C5] bg-white px-2 text-[12px] font-medium text-[#0B57D0]">
+                <ImageUp size={14} />
+                {config.pinUpiLogoUrl ? "Change UPI Logo" : "Upload UPI Logo"}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
+                  onChange={uploadPinUpiLogo}
+                  className="hidden"
+                />
+              </label>
+              {config.pinUpiLogoUrl ? (
+                <button
+                  type="button"
+                  onClick={() => updateConfig((prev) => ({ ...prev, pinUpiLogoUrl: "" }))}
+                  className="press h-9 rounded-[10px] border border-[#C4C7C5] px-2.5 text-[12px] text-[#B3261E]"
+                >
+                  Remove
+                </button>
+              ) : null}
+            </div>
           </div>
 
           {/* CIBIL Score Settings */}
