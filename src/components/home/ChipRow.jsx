@@ -39,17 +39,23 @@ export default function ChipRow() {
 
   return (
     <div
+      id="chip-row-scroll"
       className="no-scrollbar mt-5 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 pr-4"
       style={{ paddingLeft: gap, scrollPaddingLeft: gap }}
     >
       {chips.map(({ id, title, subtitle, icon, green, blue, onClick }) => (
         <button
           key={id}
+          id={id === "chip.transactions" ? "chip-transactions-btn" : undefined}
           type="button"
           onClick={onClick}
-          className="press flex h-14 shrink-0 snap-start items-center gap-2 rounded-full border border-[#C4C7C5] pl-2 pr-4"
+          className="press flex h-14 shrink-0 snap-start items-center gap-2 rounded-full border border-[#C4C7C5] bg-white pl-2 pr-4"
         >
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-[#E8F0FE]">
+          <span
+            className={`grid h-9 w-9 place-items-center rounded-full ${
+              green ? "bg-[#E6F4EA]" : "bg-[#E8F0FE]"
+            }`}
+          >
             <AppIcon
               id={id}
               icon={icon}
