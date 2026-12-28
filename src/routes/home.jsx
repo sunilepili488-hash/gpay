@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { History } from "lucide-react";
 import HomeBanner from "@/components/home/HomeBanner";
+import { pullMoneyConfigFromCloud } from "@/lib/demo/moneyConfig";
 import QuickActions from "@/components/home/QuickActions";
 import ChipRow from "@/components/home/ChipRow";
 import SendMoney from "@/components/home/SendMoney";
@@ -35,6 +36,10 @@ function HomePage() {
     let frame = 0;
     let hidden = false;
     setPillVisible(true);
+
+    useEffect(() => {
+    pullMoneyConfigFromCloud();
+  }, []);
 
     const measure = () => {
       frame = 0;
