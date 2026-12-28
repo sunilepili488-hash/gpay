@@ -63,7 +63,7 @@ function BankLogoBox({ account }) {
 function BalanceResultPage() {
   const navigate = useNavigate();
   const { transactions, contacts } = useDemo();
-  const { config } = useMoneyConfig();
+  const { config, isReady } = useMoneyConfig();
   const { account: accountKey } = Route.useSearch();
   const account = findMoneyAccount(accountKey, config.accounts);
 
@@ -101,6 +101,15 @@ function BalanceResultPage() {
       if (frame) cancelAnimationFrame(frame);
     };
   }, []);
+
+  if (!isReady) {
+    return (
+      <div className="min-h-[100dvh] bg-white px-4 pt-16" aria-busy="true">
+        <div className="h-7 w-40 animate-pulse rounded bg-[#EEF1F6]" />
+        <div className="mt-5 h-[158px] w-full animate-pulse rounded-[20px] bg-[#F4F6FA]" />
+      </div>
+    );
+  }
 
   const recent = [...transactions]
     .sort((a, b) => String(b.dateISO).localeCompare(String(a.dateISO)))
