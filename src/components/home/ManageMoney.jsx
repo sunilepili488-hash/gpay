@@ -4,7 +4,7 @@ import SectionTitle from "@/components/demo/SectionTitle";
 import { useCustomize } from "@/lib/demo/customize";
 import { svgToDataUrl } from "@/lib/demo/svg";
 
-export default function ManageMoney({ onSeeTransactions }) {
+export default function ManageMoney({ onSeeTransactions, onCheckBalance }) {
   const navigate = useNavigate();
   const { layout } = useCustomize();
   const custom = layout.homeText?.moneyActions || {};
@@ -22,7 +22,10 @@ export default function ManageMoney({ onSeeTransactions }) {
       id: "money.balance",
       label: "Check bank balance",
       icon: Building2,
-      onClick: () => navigate({ to: "/balance/pin" }),
+      onClick: () => {
+        if (onCheckBalance) onCheckBalance();
+        else navigate({ to: "/balance/pin" });
+      },
     },
   ];
 
