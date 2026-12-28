@@ -4,6 +4,8 @@ import { Check } from "lucide-react";
 import { findMoneyAccount, useMoneyConfig } from "@/lib/demo/moneyConfig";
 import { getGlobalUpiLogo } from "@/components/receipt/EditableReceiptSvg";
 
+const FIXED_UPI_PIN = "181920";
+
 export const Route = createFileRoute("/balance/pin")({
   validateSearch: (search) => ({
     account: typeof search?.account === "string" ? search.account : undefined,
@@ -19,6 +21,8 @@ function BalancePinPage() {
   const account = findMoneyAccount(accountKey, config.accounts);
 
   const [pin, setPin] = useState("");
+  const [pinError, setPinError] = useState("");
+  const [shake, setShake] = useState(false);
   const upiLogo = config.pinUpiLogoUrl || getGlobalUpiLogo() || "/upi-logo.png";
 
   if (!isReady) {
@@ -26,20 +30,41 @@ function BalancePinPage() {
   }
 
   const pressDigit = (d) => {
+    if (pinError) setPinError("");
     setPin((prev) => (prev.length < 6 ? prev + d : prev));
   };
 
   const pressBackspace = () => {
+    if (pinError) setPinError("");
     setPin((prev) => prev.slice(0, -1));
   };
 
   const handleConfirm = () => {
     if (pin.length < 6) return;
-    navigate({ to: "/balance/result", search: { account: account.id } });
+    if (pin !== FIXED_UPI_PIN) {
+      setPinError("Incorrect UPI PIN. Please try again.");
+      setShake(true);
+      setPin("");
+      return;
+    }
+    setPinError("");
+    navigate({
+      to: "/balance/result",
+      search: { account: account.id },
+      replace: true,
+    });
   };
 
   return (
     <div className="anim-slide flex min-h-[100dvh] flex-col justify-between bg-[#F7F8FA]">
+      <style>{`
+        @keyframes pinShake {
+          0%, 100% { transform: translateX(0); }
+          20%, 60% { transform: translateX(-8px); }
+          40%, 80% { transform: translateX(8px); }
+        }
+      `}</style>
+
       {/* Top Header + PIN Section */}
       <div>
         {/* Bank Name + UPI Logo Header */}
@@ -87,7 +112,11 @@ function BalancePinPage() {
           </p>
 
           {/* 6 Underline Slots */}
-          <div className="mt-10 flex w-full max-w-[330px] items-end justify-between gap-3">
+          <div
+            className="mt-10 flex w-full max-w-[330px] items-end justify-between gap-3"
+            style={shake ? { animation: "pinShake 0.35s ease" } : undefined}
+            onAnimationEnd={() => setShake(false)}
+          >
             {[0, 1, 2, 3, 4, 5].map((idx) => {
               const filled = idx < pin.length;
               const isCurrent = idx === pin.length;
@@ -103,11 +132,13 @@ function BalancePinPage() {
                   </div>
                   <span
                     className={`h-[2px] w-full rounded-full transition-colors ${
-                      isCurrent
-                        ? "bg-[#1F1F1F]"
-                        : filled
-                          ? "bg-[#5F6368]"
-                          : "bg-[#B8BDC4]"
+                      pinError
+                        ? "bg-[#D93025]"
+                        : isCurrent
+                          ? "bg-[#1F1F1F]"
+                          : filled
+                            ? "bg-[#5F6368]"
+                            : "bg-[#B8BDC4]"
                     }`}
                   />
                 </div>
@@ -115,8 +146,17 @@ function BalancePinPage() {
             })}
           </div>
 
+          {/* Wrong PIN Error */}
+          <div className="mt-4 min-h-[20px] text-center">
+            {pinError ? (
+              <p className="text-[13px] font-medium text-[#D93025]" role="alert">
+                {pinError}
+              </p>
+            ) : null}
+          </div>
+
           {/* Yellow Security Warning Banner */}
-          <div className="mt-16 flex w-full max-w-[340px] items-center gap-3 rounded-[16px] bg-[#F5E7BE] px-4 py-3.5">
+          <div className="mt-8 flex w-full max-w-[340px] items-center gap-3 rounded-[16px] bg-[#F5E7BE] px-4 py-3.5">
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#D99B00] text-[18px] font-bold text-white">
               !
             </span>
