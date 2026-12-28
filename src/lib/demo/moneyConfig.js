@@ -10,13 +10,14 @@ const CLOUD_KEY = "money_config";
 const EVENT_NAME = "pay:money-config-changed";
 const SYNC_EVENT_NAME = "pay:money-sync-status";
 const POLL_INTERVAL_MS = 4000;
+const FIRST_LOAD_TIMEOUT_MS = 2500;
 
 export const DEFAULT_BALANCE_STYLE = {
   cardSideGap: 16,
   cardExtraHeight: 0,
   balanceWeight: 400,
   balanceSize: 36,
-  balanceDarkness: 3, // 1 = Very Light (#5F6368) ... 5 = Extra Dark (#0D0D0D)
+  balanceDarkness: 3,
   bankNameSize: 15,
   bankNameWeight: 500,
   historyGap: 28,
@@ -24,7 +25,7 @@ export const DEFAULT_BALANCE_STYLE = {
   footerLogoUrl: "",
   footerLogoSvg: "",
   footerLogoSize: 28,
-  footerLogoOffsetY: 0, // -60 (upar) se +120 (niche)
+  footerLogoOffsetY: 0,
 };
 
 export const DEFAULT_MONEY_CONFIG = {
@@ -94,10 +95,11 @@ export function saveMoneyConfig(nextConfig) {
   }
 }
 
-// --- Shared Cloud Sync Manager (single poller per browser tab) ---
+// --- Shared Cloud Sync Manager ---
 let activeSubscribers = 0;
 let pollTimer = null;
 let inFlightFetch = null;
+let initialSyncDone = false;
 let lastAppliedUpdatedAt = "";
 let lastAppliedTs = 0;
 
@@ -116,12 +118,31 @@ function setSyncState(patch) {
 
 export function pullMoneyConfigFromCloud() {
   if (typeof window === "undefined" || !isCloudSyncConfigured()) {
+    initialSyncDone = true;
     return Promise.resolve(null);
   }
   if (inFlightFetch) return inFlightFetch;
 
+  let firstLoadTimer = null;
+  if (!initialSyncDone) {
+    firstLoadTimer = window.setTimeout(() => {
+      if (!initialSyncDone) {
+        initialSyncDone = true;
+        setSyncState({
+          status: "error",
+          error: "Slow network — showing saved data",
+        });
+      }
+    }, FIRST_LOAD_TIMEOUT_MS);
+  }
+
   inFlightFetch = fetchCloudConfig(CLOUD_KEY)
     .then((row) => {
+      if (firstLoadTimer) {
+        window.clearTimeout(firstLoadTimer);
+        firstLoadTimer = null;
+      }
+
       if (row && row.value) {
         const rowUpdatedAt = String(row.updated_at || "");
         const rowTs = rowUpdatedAt ? Date.parse(rowUpdatedAt) || 0 : 0;
@@ -131,18 +152,23 @@ export function pullMoneyConfigFromCloud() {
           lastAppliedTs = rowTs;
           saveMoneyConfig(row.value);
         }
-
-        setSyncState({
-          status: "synced",
-          lastSyncedAt: rowUpdatedAt || new Date().toISOString(),
-          error: "",
-        });
-      } else {
-        setSyncState({ status: "synced", error: "" });
       }
+
+      initialSyncDone = true;
+      setSyncState({
+        status: "synced",
+        lastSyncedAt: row?.updated_at ? String(row.updated_at) : new Date().toISOString(),
+        error: "",
+      });
       return row;
     })
     .catch((err) => {
+      if (firstLoadTimer) {
+        window.clearTimeout(firstLoadTimer);
+        firstLoadTimer = null;
+      }
+
+      initialSyncDone = true;
       setSyncState({
         status: "error",
         error: err?.message || "Could not sync from cloud",
@@ -150,6 +176,9 @@ export function pullMoneyConfigFromCloud() {
       return null;
     })
     .finally(() => {
+      if (firstLoadTimer) {
+        window.clearTimeout(firstLoadTimer);
+      }
       inFlightFetch = null;
     });
 
@@ -196,6 +225,7 @@ function stopCloudSync() {
 
 export async function saveMoneyConfigToCloud(nextConfig) {
   const normalized = normalizeMoneyConfig(nextConfig);
+  initialSyncDone = true;
   saveMoneyConfig(normalized);
 
   if (!isCloudSyncConfigured()) {
@@ -253,17 +283,41 @@ export function sanitizeBalanceInput(raw) {
 }
 
 export function useMoneyConfig() {
-  const [config, setConfig] = useState(() => loadMoneyConfig());
+  const [config, setConfig] = useState(() =>
+    typeof window !== "undefined" && initialSyncDone
+      ? loadMoneyConfig()
+      : DEFAULT_MONEY_CONFIG
+  );
+  const [isReady, setIsReady] = useState(() =>
+    typeof window !== "undefined" && initialSyncDone
+  );
   const [sync, setSync] = useState(() => syncState);
 
   useEffect(() => {
     const syncConfig = () => setConfig(loadMoneyConfig());
-    const syncMeta = () => setSync({ ...syncState });
+    const syncMeta = () => {
+      setSync({ ...syncState });
+      if (initialSyncDone) {
+        setConfig(loadMoneyConfig());
+        setIsReady(true);
+      }
+    };
 
     window.addEventListener(EVENT_NAME, syncConfig);
     window.addEventListener(SYNC_EVENT_NAME, syncMeta);
     window.addEventListener("storage", syncConfig);
-    startCloudSync();
+
+    if (!isCloudSyncConfigured()) {
+      initialSyncDone = true;
+      setConfig(loadMoneyConfig());
+      setIsReady(true);
+    } else {
+      setConfig(loadMoneyConfig());
+      if (initialSyncDone) {
+        setIsReady(true);
+      }
+      startCloudSync();
+    }
 
     return () => {
       window.removeEventListener(EVENT_NAME, syncConfig);
@@ -282,6 +336,7 @@ export function useMoneyConfig() {
 
   return {
     config,
+    isReady,
     updateConfig,
     saveConfig: saveMoneyConfigToCloud,
     syncStatus: sync.status,
