@@ -3,10 +3,12 @@ import { ChevronDown, ChevronUp, ImageUp, Landmark, Pencil, Plus, Trash2 } from 
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import {
+  DEFAULT_BALANCE_STYLE,
   formatIndianBalance,
   sanitizeBalanceInput,
   useMoneyConfig,
 } from "@/lib/demo/moneyConfig";
+import { svgCodeToDataUrl } from "@/components/receipt/EditableReceiptSvg";
 import { fileToPngDataUrl } from "@/lib/demo/image";
 import { demoToast } from "@/lib/demo/toast";
 
@@ -19,12 +21,32 @@ const EMPTY_ACCOUNT = {
   color: "#1B85C7",
 };
 
+const WEIGHT_OPTIONS = [
+  { value: 400, label: "Normal" },
+  { value: 500, label: "Medium" },
+  { value: 600, label: "Semi Bold" },
+];
+
 export default function MoneyAccountsSection() {
   const { config, updateConfig } = useMoneyConfig();
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_ACCOUNT);
+
+  const bStyle = { ...DEFAULT_BALANCE_STYLE, ...(config.balanceStyle || {}) };
+  const [footerSvgInput, setFooterSvgInput] = useState(() => bStyle.footerLogoSvg || "");
+
+  const updateBalanceStyle = (patch) => {
+    updateConfig((prev) => ({
+      ...prev,
+      balanceStyle: {
+        ...DEFAULT_BALANCE_STYLE,
+        ...(prev.balanceStyle || {}),
+        ...patch,
+      },
+    }));
+  };
 
   const startAdd = () => {
     setEditingId(null);
@@ -54,7 +76,7 @@ export default function MoneyAccountsSection() {
         const raw = await file.text();
         setForm((p) => ({
           ...p,
-          logoUrl: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(raw)}`,
+          logoUrl: svgCodeToDataUrl(raw),
         }));
       } else {
         const dataUrl = await fileToPngDataUrl(file, 160);
@@ -73,7 +95,7 @@ export default function MoneyAccountsSection() {
       let dataUrl = "";
       if (file.type === "image/svg+xml" || file.name.toLowerCase().endsWith(".svg")) {
         const raw = await file.text();
-        dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(raw)}`;
+        dataUrl = svgCodeToDataUrl(raw);
       } else {
         dataUrl = await fileToPngDataUrl(file, 260);
       }
@@ -82,6 +104,43 @@ export default function MoneyAccountsSection() {
     } catch {
       demoToast("Could not upload UPI logo");
     }
+  };
+
+  const uploadBalanceFooterLogo = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      if (file.type === "image/svg+xml" || file.name.toLowerCase().endsWith(".svg")) {
+        const raw = await file.text();
+        const dataUrl = svgCodeToDataUrl(raw);
+        updateBalanceStyle({ footerLogoUrl: dataUrl, footerLogoSvg: raw });
+        setFooterSvgInput(raw);
+      } else {
+        const dataUrl = await fileToPngDataUrl(file, 260);
+        updateBalanceStyle({ footerLogoUrl: dataUrl, footerLogoSvg: "" });
+        setFooterSvgInput("");
+      }
+      toast.success("Balance page UPI logo saved");
+    } catch (error) {
+      demoToast(error.message || "Could not upload UPI logo");
+    }
+  };
+
+  const applyBalanceFooterSvg = () => {
+    try {
+      const dataUrl = svgCodeToDataUrl(footerSvgInput);
+      updateBalanceStyle({ footerLogoUrl: dataUrl, footerLogoSvg: footerSvgInput.trim() });
+      toast.success("Balance page UPI SVG applied");
+    } catch (error) {
+      demoToast(error.message || "Invalid SVG code");
+    }
+  };
+
+  const clearBalanceFooterLogo = () => {
+    updateBalanceStyle({ footerLogoUrl: "", footerLogoSvg: "" });
+    setFooterSvgInput("");
+    toast.success("Custom UPI logo removed");
   };
 
   const saveAccount = () => {
@@ -142,7 +201,7 @@ export default function MoneyAccountsSection() {
           <div>
             <p className="text-[15px] font-medium text-[#1F1F1F]">Money page: Banks &amp; CIBIL</p>
             <p className="text-[12px] text-[#5F6368]">
-              Add/remove bank accounts ({config.accounts.length}), balances, UPI logo &amp; CIBIL
+              Banks ({config.accounts.length}), balances, balance page style &amp; CIBIL
             </p>
           </div>
         </div>
@@ -327,6 +386,131 @@ export default function MoneyAccountsSection() {
             ) : null}
           </div>
 
+          {/* Bank Balance Page Style & Sliders */}
+          <div className="space-y-3 border-t border-[#E5E7EB] pt-3">
+            <p className="text-[13px] font-medium text-[#1F1F1F]">Bank Balance Page Style</p>
+
+            {/* Balance Text Weight */}
+            <div>
+              <span className="text-[11px] text-[#5F6368]">Balance Text Weight</span>
+              <div className="mt-1 flex gap-2">
+                {WEIGHT_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => updateBalanceStyle({ balanceWeight: opt.value })}
+                    className={`press h-8 flex-1 rounded-[10px] border text-[12px] ${
+                      Number(bStyle.balanceWeight) === opt.value
+                        ? "border-[#0B57D0] bg-[#E8F0FE] font-medium text-[#0B57D0]"
+                        : "border-[#C4C7C5] text-[#1F1F1F]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <StyleSlider
+              label="Grey Card Left & Right Gap"
+              value={bStyle.cardSideGap}
+              min={0}
+              max={40}
+              step={1}
+              unit="px"
+              onChange={(v) => updateBalanceStyle({ cardSideGap: v })}
+            />
+
+            <StyleSlider
+              label="Grey Card Vertical Length"
+              value={bStyle.cardExtraHeight}
+              min={-20}
+              max={160}
+              step={4}
+              unit="px"
+              onChange={(v) => updateBalanceStyle({ cardExtraHeight: v })}
+            />
+
+            <StyleSlider
+              label="Gap Before Transaction History"
+              value={bStyle.historyGap}
+              min={8}
+              max={72}
+              step={2}
+              unit="px"
+              onChange={(v) => updateBalanceStyle({ historyGap: v })}
+            />
+
+            {/* Bottom UPI Logo Controls */}
+            <div className="space-y-2 rounded-[12px] border border-[#E0E3E7] bg-[#FAFBFD] p-3">
+              <div className="flex items-center justify-between">
+                <p className="text-[12px] font-medium text-[#1F1F1F]">
+                  Bottom UPI Logo (After Transactions)
+                </p>
+                <Switch
+                  checked={Boolean(bStyle.showFooterLogo)}
+                  onCheckedChange={(checked) => updateBalanceStyle({ showFooterLogo: checked })}
+                  aria-label="Show bottom UPI logo"
+                />
+              </div>
+
+              {bStyle.showFooterLogo ? (
+                <>
+                  <StyleSlider
+                    label="Bottom UPI Logo Size"
+                    value={bStyle.footerLogoSize}
+                    min={16}
+                    max={80}
+                    step={2}
+                    unit="px"
+                    onChange={(v) => updateBalanceStyle({ footerLogoSize: v })}
+                  />
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <label className="press flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[#C4C7C5] bg-white px-2 text-[11px] font-medium text-[#0B57D0]">
+                      <ImageUp size={14} />
+                      {bStyle.footerLogoUrl ? "Change UPI Image / SVG" : "Upload UPI Image / SVG"}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
+                        onChange={uploadBalanceFooterLogo}
+                        className="hidden"
+                      />
+                    </label>
+                    {bStyle.footerLogoUrl ? (
+                      <button
+                        type="button"
+                        onClick={clearBalanceFooterLogo}
+                        className="press h-9 rounded-[10px] border border-[#C4C7C5] px-2.5 text-[11px] text-[#B3261E]"
+                      >
+                        Remove
+                      </button>
+                    ) : null}
+                  </div>
+
+                  <div>
+                    <span className="text-[11px] text-[#5F6368]">Or Paste UPI SVG Code:</span>
+                    <textarea
+                      rows={3}
+                      value={footerSvgInput}
+                      onChange={(e) => setFooterSvgInput(e.target.value)}
+                      placeholder="<svg viewBox='0 0 100 40'>...</svg>"
+                      className="mt-1 w-full rounded-[10px] border border-[#C4C7C5] bg-white p-2 font-mono text-[11px] text-[#1F1F1F] outline-none focus:border-[#0B57D0]"
+                    />
+                    <button
+                      type="button"
+                      onClick={applyBalanceFooterSvg}
+                      disabled={!footerSvgInput.trim()}
+                      className="press mt-1.5 h-8 w-full rounded-[8px] bg-[#E8F0FE] text-[12px] font-medium text-[#0B57D0] disabled:opacity-40"
+                    >
+                      Apply SVG Code
+                    </button>
+                  </div>
+                </>
+              ) : null}
+            </div>
+          </div>
+
           {/* PIN Screen UPI Logo Upload */}
           <div className="border-t border-[#E5E7EB] pt-3">
             <div className="flex items-center justify-between gap-2">
@@ -417,5 +601,28 @@ export default function MoneyAccountsSection() {
         </div>
       ) : null}
     </section>
+  );
+}
+
+function StyleSlider({ label, value, min, max, step, unit, onChange }) {
+  return (
+    <div>
+      <div className="flex items-center justify-between text-[11px]">
+        <span className="text-[#5F6368]">{label}</span>
+        <span className="font-medium text-[#0B57D0]">
+          {value}
+          {unit}
+        </span>
+      </div>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="mt-1 h-1.5 w-full touch-none cursor-pointer appearance-none rounded-full bg-[#DADCE0] accent-[#0B57D0]"
+      />
+    </div>
   );
 }
