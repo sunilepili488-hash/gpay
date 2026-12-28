@@ -15,11 +15,15 @@ export const Route = createFileRoute("/balance/pin")({
 function BalancePinPage() {
   const navigate = useNavigate();
   const { account: accountKey } = Route.useSearch();
-  const { config } = useMoneyConfig();
+  const { config, isReady } = useMoneyConfig();
   const account = findMoneyAccount(accountKey, config.accounts);
 
   const [pin, setPin] = useState("");
-  const upiLogo = config.pinUpiLogoUrl || getGlobalUpiLogo();
+  const upiLogo = config.pinUpiLogoUrl || getGlobalUpiLogo() || "/upi-logo.png";
+
+  if (!isReady) {
+    return <div className="min-h-[100dvh] bg-[#F7F8FA]" aria-busy="true" />;
+  }
 
   const pressDigit = (d) => {
     setPin((prev) => (prev.length < 6 ? prev + d : prev));
