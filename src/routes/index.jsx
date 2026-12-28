@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import PayBrandLogo from "@/components/demo/PayBrandLogo";
+import { pullMoneyConfigFromCloud } from "@/lib/demo/moneyConfig";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "Pay" }] }),
@@ -12,6 +13,7 @@ function SplashPage() {
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
+    pullMoneyConfigFromCloud();
     const fadeTimer = setTimeout(() => setLeaving(true), 2200);
     const goTimer = setTimeout(() => navigate({ to: "/home" }), 2500);
     return () => {
