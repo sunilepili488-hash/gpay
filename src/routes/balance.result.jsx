@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { ChevronRight, MoreVertical } from "lucide-react";
-import BackButton from "@/components/demo/BackButton";
+import { ArrowLeft, ChevronRight, MoreVertical } from "lucide-react";
 import TransactionRow from "@/components/tx/TransactionRow";
 import { useDemo, findContact } from "@/lib/demo/store";
 import {
@@ -150,7 +149,14 @@ function BalanceResultPage() {
           }`}
         >
           <div className="flex min-w-0 items-center gap-1">
-            <BackButton fallback="/money" />
+            <button
+              type="button"
+              aria-label="Back to home"
+              onClick={() => navigate({ to: "/home", replace: true })}
+              className="press grid h-11 w-11 shrink-0 place-items-center rounded-full"
+            >
+              <ArrowLeft size={24} className="text-[#1F1F1F]" />
+            </button>
             <span
               className={`truncate text-[20px] font-normal text-[#1F1F1F] transition-all duration-200 ${
                 showHeaderTitle
@@ -175,7 +181,7 @@ function BalanceResultPage() {
       </div>
 
       {/* Animated Page Content */}
-      <div className="anim-slide min-h-[100dvh] bg-white pb-16">
+      <div className="anim-slide min-h-[100dvh] bg-white pb-3">
         {/* Space for fixed header */}
         <div className="h-14" aria-hidden="true" />
 
@@ -276,7 +282,7 @@ function BalanceResultPage() {
         {style.showFooterLogo ? (
           <div
             className="relative z-10 flex justify-center px-4"
-            style={{ marginTop: 32 + footerLogoOffsetY }}
+            style={{ marginTop: 16 + footerLogoOffsetY }}
           >
             {footerLogo && !logoError ? (
               <img
@@ -284,7 +290,7 @@ function BalanceResultPage() {
                 alt="UPI"
                 onError={() => setLogoError(true)}
                 style={{ height: footerLogoSize, width: "auto" }}
-                className="max-w-[90%] object-contain"
+                className="block max-w-[90%] object-contain"
               />
             ) : (
               <span
