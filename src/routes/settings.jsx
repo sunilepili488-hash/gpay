@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Image, LayoutGrid, ListOrdered, Receipt, Sliders, Smartphone, Sparkles, Users, Type } from "lucide-react";
 import BackButton from "@/components/demo/BackButton";
 import SettingsRow from "@/components/settings/SettingsRow";
+import MoneyAccountsSection from "@/components/settings/MoneyAccountsSection";
 import ProfileSection from "@/components/settings/ProfileSection";
 import DataSection from "@/components/settings/DataSection";
 import DemoDataSection from "@/components/settings/DemoDataSection";
@@ -27,6 +28,8 @@ function SettingsPage() {
       <p className="mt-1 px-4 text-[14px] leading-snug text-[#5F6368]">
         Customize the app. Changes are saved on this device only.
       </p>
+
+      <MoneyAccountsSection />
 
       <section>
         <h2 className="mt-6 px-4 text-[13px] font-medium uppercase tracking-wide text-[#5F6368]">
