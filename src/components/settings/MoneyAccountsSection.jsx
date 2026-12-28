@@ -35,11 +35,28 @@ const EMPTY_ACCOUNT = {
   color: "#1B85C7",
 };
 
-const WEIGHT_OPTIONS = [
+const BALANCE_WEIGHT_OPTIONS = [
+  { value: 300, label: "Light" },
   { value: 400, label: "Normal" },
   { value: 500, label: "Medium" },
   { value: 600, label: "Semi Bold" },
 ];
+
+const BANK_WEIGHT_OPTIONS = [
+  { value: 300, label: "Light" },
+  { value: 400, label: "Normal" },
+  { value: 500, label: "Med" },
+  { value: 600, label: "Semi" },
+  { value: 700, label: "Bold" },
+];
+
+const DARKNESS_LABELS = {
+  1: "Very Light",
+  2: "Light",
+  3: "Normal",
+  4: "Dark",
+  5: "Extra Dark",
+};
 
 export default function MoneyAccountsSection() {
   const {
@@ -57,7 +74,6 @@ export default function MoneyAccountsSection() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_ACCOUNT);
 
-  // Local draft until user clicks "Save & Sync to All Devices"
   const [draft, setDraft] = useState(() => normalizeMoneyConfig(config));
   const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -65,7 +81,6 @@ export default function MoneyAccountsSection() {
     () => config?.balanceStyle?.footerLogoSvg || ""
   );
 
-  // Pull remote updates into draft whenever user doesn't have unsaved changes
   useEffect(() => {
     if (!isDirty) {
       const next = normalizeMoneyConfig(config);
@@ -531,15 +546,27 @@ export default function MoneyAccountsSection() {
           <div className="space-y-3 border-t border-[#E5E7EB] pt-3">
             <p className="text-[13px] font-medium text-[#1F1F1F]">Bank Balance Page Style</p>
 
+            {/* Balance Amount Size */}
+            <StyleSlider
+              label="Balance Amount Size"
+              value={bStyle.balanceSize}
+              min={20}
+              max={52}
+              step={1}
+              unit="px"
+              onChange={(v) => updateBalanceStyle({ balanceSize: v })}
+            />
+
+            {/* Balance Thickness (Weight) */}
             <div>
-              <span className="text-[11px] text-[#5F6368]">Balance Text Weight</span>
-              <div className="mt-1 flex gap-2">
-                {WEIGHT_OPTIONS.map((opt) => (
+              <span className="text-[11px] text-[#5F6368]">Balance Text Thickness (Patla / Bold)</span>
+              <div className="mt-1 flex gap-1.5">
+                {BALANCE_WEIGHT_OPTIONS.map((opt) => (
                   <button
                     key={opt.value}
                     type="button"
                     onClick={() => updateBalanceStyle({ balanceWeight: opt.value })}
-                    className={`press h-8 flex-1 rounded-[10px] border text-[12px] ${
+                    className={`press h-8 flex-1 rounded-[10px] border px-1 text-[11px] ${
                       Number(bStyle.balanceWeight) === opt.value
                         ? "border-[#0B57D0] bg-[#E8F0FE] font-medium text-[#0B57D0]"
                         : "border-[#C4C7C5] text-[#1F1F1F]"
@@ -548,6 +575,55 @@ export default function MoneyAccountsSection() {
                     {opt.label}
                   </button>
                 ))}
+              </div>
+            </div>
+
+            {/* Balance Darkness Slider */}
+            <StyleSlider
+              label="Balance Text Darkness (Light / Dark)"
+              value={bStyle.balanceDarkness}
+              min={1}
+              max={5}
+              step={1}
+              unit=""
+              displayValue={DARKNESS_LABELS[bStyle.balanceDarkness] || "Normal"}
+              onChange={(v) => updateBalanceStyle({ balanceDarkness: v })}
+            />
+
+            {/* Card Bank Name Size & Weight */}
+            <div className="space-y-2.5 rounded-[12px] border border-[#E0E3E7] bg-[#FAFBFD] p-3">
+              <p className="text-[12px] font-medium text-[#1F1F1F]">
+                Card Bank Name Text (e.g. State Bank of India)
+              </p>
+
+              <StyleSlider
+                label="Bank Name Size"
+                value={bStyle.bankNameSize}
+                min={12}
+                max={24}
+                step={0.5}
+                unit="px"
+                onChange={(v) => updateBalanceStyle({ bankNameSize: v })}
+              />
+
+              <div>
+                <span className="text-[11px] text-[#5F6368]">Bank Name Weight (Patla / Bold)</span>
+                <div className="mt-1 flex gap-1">
+                  {BANK_WEIGHT_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => updateBalanceStyle({ bankNameWeight: opt.value })}
+                      className={`press h-8 flex-1 rounded-[10px] border px-1 text-[11px] ${
+                        Number(bStyle.bankNameWeight) === opt.value
+                          ? "border-[#0B57D0] bg-[#E8F0FE] font-medium text-[#0B57D0]"
+                          : "border-[#C4C7C5] bg-white text-[#1F1F1F]"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -600,10 +676,20 @@ export default function MoneyAccountsSection() {
                     label="Bottom UPI Logo Size"
                     value={bStyle.footerLogoSize}
                     min={16}
-                    max={80}
+                    max={160}
                     step={2}
                     unit="px"
                     onChange={(v) => updateBalanceStyle({ footerLogoSize: v })}
+                  />
+
+                  <StyleSlider
+                    label="Bottom UPI Logo Up / Down (Minus = Upar)"
+                    value={bStyle.footerLogoOffsetY}
+                    min={-60}
+                    max={120}
+                    step={2}
+                    unit="px"
+                    onChange={(v) => updateBalanceStyle({ footerLogoOffsetY: v })}
                   />
 
                   <div className="flex items-center gap-2 pt-1">
@@ -776,14 +862,13 @@ export default function MoneyAccountsSection() {
   );
 }
 
-function StyleSlider({ label, value, min, max, step, unit, onChange }) {
+function StyleSlider({ label, value, min, max, step, unit, displayValue, onChange }) {
   return (
     <div>
       <div className="flex items-center justify-between text-[11px]">
         <span className="text-[#5F6368]">{label}</span>
         <span className="font-medium text-[#0B57D0]">
-          {value}
-          {unit}
+          {displayValue ?? `${value}${unit}`}
         </span>
       </div>
       <input
