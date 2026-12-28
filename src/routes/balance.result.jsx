@@ -16,6 +16,14 @@ import { demoToast } from "@/lib/demo/toast";
 const GOOGLE_SANS =
   '"Google Sans", "Product Sans", "Plus Jakarta Sans", "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
+const BALANCE_COLORS = {
+  1: "#5F6368", // Very Light
+  2: "#444746", // Light
+  3: "#2B2D2F", // Normal
+  4: "#1A1A1A", // Dark
+  5: "#0D0D0D", // Extra Dark
+};
+
 export const Route = createFileRoute("/balance/result")({
   validateSearch: (search) => ({
     account: typeof search?.account === "string" ? search.account : undefined,
@@ -102,18 +110,29 @@ function BalanceResultPage() {
   const amountNumber = formatted.replace(/^₹/, "");
 
   const balanceWeight = Number(style.balanceWeight) || 400;
-  const balanceColor =
-    balanceWeight >= 600 ? "#0D0D0D" : balanceWeight >= 500 ? "#161616" : "#1F1F1F";
+  const balanceDarkness = Math.min(5, Math.max(1, Number(style.balanceDarkness) || 3));
+  const balanceColor = BALANCE_COLORS[balanceDarkness] || "#2B2D2F";
+  const balanceSize = Number(style.balanceSize) || 36;
+  const rupeeSize = Math.round(balanceSize * 0.78);
+  const balanceGrad = balanceWeight <= 300 ? -40 : 0;
+
+  const bankNameSize = Number(style.bankNameSize) || 15;
+  const bankNameWeight = Number(style.bankNameWeight) || 500;
+  const bankNameGrad = bankNameWeight <= 300 ? -35 : 0;
 
   const sideGap = Number(style.cardSideGap ?? 16);
   const cardMinHeight = Math.max(124, 158 + (Number(style.cardExtraHeight) || 0));
   const historyGap = Number(style.historyGap ?? 28);
   const footerLogoSize = Number(style.footerLogoSize) || 28;
+  const footerLogoOffsetY = Number(style.footerLogoOffsetY ?? 0);
 
   return (
-    <div className="anim-slide min-h-[100dvh] bg-white pb-12">
-      {/* Fixed Sticky Header (same grey transition as Receipt page) */}
-      <div className="fixed inset-x-0 top-0 z-[100] mx-auto w-full max-w-[430px]">
+    <>
+      {/* Fixed Header OUTSIDE anim-slide so transform doesn't scroll the header */}
+      <div
+        className="fixed inset-x-0 top-0 z-[100] mx-auto w-full max-w-[430px]"
+        style={{ position: "fixed", top: 0 }}
+      >
         <div
           className={`flex h-14 w-full items-center justify-between px-2 transition-[background-color,box-shadow] duration-200 ${
             scrolled
@@ -146,111 +165,132 @@ function BalanceResultPage() {
         </div>
       </div>
 
-      {/* Space for fixed header */}
-      <div className="h-14" aria-hidden="true" />
+      {/* Animated Page Content */}
+      <div className="anim-slide min-h-[100dvh] bg-white pb-16">
+        {/* Space for fixed header */}
+        <div className="h-14" aria-hidden="true" />
 
-      {/* Main Heading (hides smoothly when moved into header on scroll) */}
-      <h1
-        className={`px-4 pt-1 text-[28px] font-normal leading-tight text-[#1F1F1F] transition-opacity duration-200 ${
-          showHeaderTitle ? "opacity-0" : "opacity-100"
-        }`}
-        style={{ fontFamily: GOOGLE_SANS }}
-      >
-        Bank balance
-      </h1>
-
-      {/* Grey Balance Card */}
-      <div
-        className="mt-5"
-        style={{ paddingLeft: sideGap, paddingRight: sideGap }}
-      >
-        <div
-          className="flex flex-col justify-between rounded-[20px] bg-[#F4F6FA] px-5 py-6"
-          style={{ minHeight: cardMinHeight }}
-        >
-          <p
-            className="break-all leading-tight tracking-[-0.02em]"
-            style={{
-              fontFamily: GOOGLE_SANS,
-              fontWeight: balanceWeight,
-              color: balanceColor,
-              fontOpticalSizing: "auto",
-            }}
-          >
-            <span className="mr-0.5 align-baseline text-[30px]">₹</span>
-            <span className="text-[38px]">{amountNumber}</span>
-          </p>
-
-          <div className="mt-5 flex items-end justify-between gap-3">
-            <div className="min-w-0 leading-snug">
-              <p className="text-[15px] font-medium text-[#1F1F1F]">
-                {account.bankName}
-                {account.last4 ? ` ••••${account.last4}` : ""}
-              </p>
-              <p className="mt-0.5 text-[14px] text-[#5F6368]">
-                {account.accountType || "Savings account"}
-              </p>
-            </div>
-
-            <BankLogoBox account={account} />
-          </div>
-        </div>
-      </div>
-
-      {/* Transaction History */}
-      <div
-        className="flex items-center justify-between px-4"
-        style={{ marginTop: historyGap }}
-      >
-        <h2
-          className="text-[22px] font-normal text-[#1F1F1F]"
+        {/* Main Heading */}
+        <h1
+          className={`px-4 pt-1 text-[28px] font-normal leading-tight text-[#1F1F1F] transition-opacity duration-200 ${
+            showHeaderTitle ? "opacity-0" : "opacity-100"
+          }`}
           style={{ fontFamily: GOOGLE_SANS }}
         >
-          Transaction history
-        </h2>
-        <button
-          type="button"
-          onClick={() => navigate({ to: "/transactions" })}
-          className="press flex items-center gap-0.5 text-[15px] font-medium text-[#0B57D0]"
+          Bank balance
+        </h1>
+
+        {/* Grey Balance Card */}
+        <div
+          className="mt-5"
+          style={{ paddingLeft: sideGap, paddingRight: sideGap }}
         >
-          See all <ChevronRight size={16} />
-        </button>
-      </div>
-
-      <div className="mt-2">
-        {recent.map((transaction) => (
-          <TransactionRow
-            key={transaction.id}
-            transaction={transaction}
-            contact={findContact(contacts, transaction.contactId)}
-          />
-        ))}
-      </div>
-
-      {/* Bottom Centered Small UPI Logo */}
-      {style.showFooterLogo ? (
-        <div className="mt-8 flex justify-center px-4">
-          {footerLogo && !logoError ? (
-            <img
-              src={footerLogo}
-              alt="UPI"
-              onError={() => setLogoError(true)}
-              style={{ height: footerLogoSize, width: "auto" }}
-              className="max-w-[200px] object-contain"
-            />
-          ) : (
-            <span
-              className="font-bold tracking-[1.5px] text-[#5F6368]"
+          <div
+            className="flex flex-col justify-between rounded-[20px] bg-[#F4F6FA] px-5 py-6"
+            style={{ minHeight: cardMinHeight }}
+          >
+            <p
+              className="break-all leading-tight tracking-[-0.02em]"
               style={{
                 fontFamily: GOOGLE_SANS,
-                fontSize: Math.max(12, Math.round(footerLogoSize * 0.55)),
+                fontWeight: balanceWeight,
+                color: balanceColor,
+                fontOpticalSizing: "auto",
+                fontVariationSettings: `"GRAD" ${balanceGrad}`,
               }}
             >
-              UPI
-            </span>
-          )}
+              <span
+                className="mr-0.5 align-baseline"
+                style={{ fontSize: rupeeSize }}
+              >
+                ₹
+              </span>
+              <span style={{ fontSize: balanceSize }}>{amountNumber}</span>
+            </p>
+
+            <div className="mt-5 flex items-end justify-between gap-3">
+              <div className="min-w-0 leading-snug">
+                <p
+                  className="text-[#1F1F1F]"
+                  style={{
+                    fontFamily: GOOGLE_SANS,
+                    fontSize: bankNameSize,
+                    fontWeight: bankNameWeight,
+                    fontOpticalSizing: "auto",
+                    fontVariationSettings: `"GRAD" ${bankNameGrad}`,
+                  }}
+                >
+                  {account.bankName}
+                  {account.last4 ? ` ••••${account.last4}` : ""}
+                </p>
+                <p className="mt-0.5 text-[14px] text-[#5F6368]">
+                  {account.accountType || "Savings account"}
+                </p>
+              </div>
+
+              <BankLogoBox account={account} />
+            </div>
+          </div>
         </div>
-      ) : null}
-    </div>
+
+        {/* Transaction History */}
+        <div
+          className="flex items-center justify-between px-4"
+          style={{ marginTop: historyGap }}
+        >
+          <h2
+            className="text-[22px] font-normal text-[#1F1F1F]"
+            style={{ fontFamily: GOOGLE_SANS }}
+          >
+            Transaction history
+          </h2>
+          <button
+            type="button"
+            onClick={() => navigate({ to: "/transactions" })}
+            className="press flex items-center gap-0.5 text-[15px] font-medium text-[#0B57D0]"
+          >
+            See all <ChevronRight size={16} />
+          </button>
+        </div>
+
+        <div className="mt-2">
+          {recent.map((transaction) => (
+            <TransactionRow
+              key={transaction.id}
+              transaction={transaction}
+              contact={findContact(contacts, transaction.contactId)}
+            />
+          ))}
+        </div>
+
+        {/* Bottom Centered UPI Logo */}
+        {style.showFooterLogo ? (
+          <div
+            className="relative z-10 flex justify-center px-4"
+            style={{ marginTop: 32 + footerLogoOffsetY }}
+          >
+            {footerLogo && !logoError ? (
+              <img
+                src={footerLogo}
+                alt="UPI"
+                onError={() => setLogoError(true)}
+                style={{ height: footerLogoSize, width: "auto" }}
+                className="max-w-[90%] object-contain"
+              />
+            ) : (
+              <span
+                className="font-bold tracking-[1.5px] text-[#5F6368]"
+                style={{
+                  fontFamily: GOOGLE_SANS,
+                  fontSize: Math.max(12, Math.round(footerLogoSize * 0.55)),
+                }}
+              >
+                UPI
+              </span>
+            )}
+          </div>
+        ) : null}
+      </div>
+    </>
   );
 }
