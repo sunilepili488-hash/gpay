@@ -1,113 +1,141 @@
 import { useNavigate } from "@tanstack/react-router";
-import { ACCOUNTS, CREDIT_SCORE } from "@/lib/demo/accounts";
-import { useCustomize } from "@/lib/demo/customize";
-import { fontStack } from "@/lib/demo/fonts";
+import { useMoneyConfig } from "@/lib/demo/moneyConfig";
+import { demoToast } from "@/lib/demo/toast";
 
-// Dark circular gauge used on the credit-score row.
-function GaugeIcon() {
+function DefaultBankIcon({ name, color = "#1B85C7" }) {
+  const isSbi = /state bank|sbi/i.test(name || "");
+  if (isSbi) {
+    return (
+      <svg viewBox="0 0 36 36" className="h-7 w-7" aria-hidden="true">
+        <circle cx="18" cy="18" r="14" fill="#1B85C7" />
+        <circle cx="18" cy="18" r="3.4" fill="#FFFFFF" />
+        <rect x="16.9" y="18" width="2.2" height="14" fill="#FFFFFF" />
+      </svg>
+    );
+  }
+  const letter = (name || "B").trim().charAt(0).toUpperCase();
   return (
-    <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
-      <circle cx="28" cy="28" r="28" fill="#00344D" />
-      <circle
-        cx="28"
-        cy="28"
-        r="18"
-        fill="none"
-        stroke="#3C6B84"
-        strokeWidth="6"
-        strokeLinecap="round"
-        strokeDasharray="85 113"
-        transform="rotate(135 28 28)"
-      />
-      <circle
-        cx="28"
-        cy="28"
-        r="18"
-        fill="none"
-        stroke="#4CD07D"
-        strokeWidth="6"
-        strokeLinecap="round"
-        strokeDasharray="70 113"
-        transform="rotate(135 28 28)"
-      />
-      <circle cx="28" cy="28" r="6" fill="#E8F0FE" />
-    </svg>
+    <span
+      className="grid h-7 w-7 place-items-center rounded-full text-[13px] font-medium text-white"
+      style={{ backgroundColor: color }}
+    >
+      {letter}
+    </span>
+  );
+}
+
+function CibilGaugeIcon() {
+  return (
+    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#EEF2F6]">
+      <svg viewBox="0 0 40 40" className="h-9 w-9" aria-hidden="true">
+        {/* Background ring */}
+        <circle cx="20" cy="20" r="14" fill="none" stroke="#E0E3E7" strokeWidth="4" />
+        {/* Red arc */}
+        <path
+          d="M 8.5 23 A 12 12 0 0 1 13.5 10"
+          fill="none"
+          stroke="#EA4335"
+          strokeWidth="4"
+          strokeLinecap="round"
+        />
+        {/* Orange/Yellow arc */}
+        <path
+          d="M 14.5 9.5 A 12 12 0 0 1 25.5 9.5"
+          fill="none"
+          stroke="#FBBC04"
+          strokeWidth="4"
+          strokeLinecap="round"
+        />
+        {/* Green arc */}
+        <path
+          d="M 26.5 10 A 12 12 0 0 1 31.5 23"
+          fill="none"
+          stroke="#1E8E3E"
+          strokeWidth="4"
+          strokeLinecap="round"
+        />
+        {/* Center needle */}
+        <path d="M 20 13 L 22.2 22.5 A 2.3 2.3 0 1 1 17.8 22.5 Z" fill="#444746" />
+        <circle cx="20" cy="22" r="1.2" fill="#FFFFFF" />
+      </svg>
+    </span>
   );
 }
 
 export default function MoneyAccounts() {
   const navigate = useNavigate();
-  const { layout } = useCustomize();
-  const money = layout.money;
-  const scale = (money.textScale || 100) / 100;
-  const rowHeight = money.rowHeight;
+  const { config } = useMoneyConfig();
+  const { accounts, cibil } = config;
 
   return (
-    <div className="mt-1">
-      {ACCOUNTS.map((account) => (
-        <div
-          key={account.id}
-          className="flex items-center gap-3 border-b border-[#F1F3F4] px-4"
-          style={{ minHeight: rowHeight }}
-        >
-          <span
-            className="grid shrink-0 place-items-center rounded-full border border-[#DADCE0] font-medium text-white"
-            style={{ width: 56, height: 56, backgroundColor: account.color, fontSize: 24 }}
-          >
-            {account.letter}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span
-              className="block truncate text-[#1F1F1F]"
-              style={{ fontSize: Math.round(22 * scale), fontFamily: fontStack(layout.fonts.body) }}
-            >
-              Bank ••••{account.last4}
-            </span>
-            <span
-              className="mt-0.5 block truncate text-[#5F6368]"
-              style={{ fontSize: Math.round(14 * scale) }}
-            >
-              {account.type}
-            </span>
-          </span>
-          <button
-            type="button"
-            onClick={() =>
-              navigate({ to: "/balance/pin", search: { account: account.last4 } })
-            }
-            className="press shrink-0 text-[#0B57D0]"
-            style={{ fontSize: Math.round(18 * scale), fontWeight: 500 }}
-          >
-            Check balance
-          </button>
-        </div>
-      ))}
+    <section className="mt-4 px-4">
+      <div className="space-y-5">
+        {accounts.map((acc) => (
+          <div key={acc.id} className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-3.5">
+              {/* Circular Bank Logo with Grey Border */}
+              <span className="mt-0.5 grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full border border-[#DADCE0] bg-white">
+                {acc.logoUrl ? (
+                  <img
+                    src={acc.logoUrl}
+                    alt={acc.bankName}
+                    className="h-7 w-7 object-contain"
+                  />
+                ) : (
+                  <DefaultBankIcon name={acc.bankName} color={acc.color} />
+                )}
+              </span>
 
-      <div
-        className="flex items-center gap-3 px-4"
-        style={{ minHeight: rowHeight }}
-      >
-        <GaugeIcon />
-        <span className="min-w-0 flex-1">
-          <span
-            className="block truncate text-[#1F1F1F]"
-            style={{ fontSize: Math.round(22 * scale) }}
-          >
-            Credit score
-          </span>
-          <span className="mt-0.5 block truncate text-[#5F6368]" style={{ fontSize: Math.round(14 * scale) }}>
-            Tap for full report
-          </span>
-        </span>
-        <span className="shrink-0 text-right">
-          <span className="block text-[#1F1F1F]" style={{ fontSize: Math.round(24 * scale), fontWeight: 500 }}>
-            {CREDIT_SCORE.value}
-          </span>
-          <span className="block text-[#137333]" style={{ fontSize: Math.round(14 * scale) }}>
-            {CREDIT_SCORE.label}
-          </span>
-        </span>
+              <div className="min-w-0 leading-snug">
+                <p className="text-[16px] font-medium text-[#1F1F1F]">
+                  {acc.bankName}
+                </p>
+                {acc.last4 ? (
+                  <p className="text-[15px] font-medium text-[#1F1F1F]">
+                    ••••{acc.last4}
+                  </p>
+                ) : null}
+                <p className="mt-0.5 text-[14px] text-[#5F6368]">
+                  {acc.accountType || "Savings account"}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => navigate({ to: "/balance/pin" })}
+              className="press shrink-0 pt-1 text-[14px] font-medium text-[#0B57D0]"
+            >
+              Check balance
+            </button>
+          </div>
+        ))}
+
+        {/* CIBIL Score Row */}
+        {cibil?.enabled ? (
+          <div className="flex items-center justify-between gap-3 pt-1">
+            <div className="flex min-w-0 items-center gap-3.5">
+              <CibilGaugeIcon />
+              <div className="min-w-0 leading-snug">
+                <p className="text-[16px] font-medium text-[#1F1F1F]">
+                  {cibil.title || "CIBIL score"}
+                </p>
+                <p className="text-[14px] text-[#5F6368]">
+                  {cibil.subtitle || "No score yet"}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => demoToast("CIBIL score details")}
+              className="press shrink-0 text-[14px] font-medium text-[#0B57D0]"
+            >
+              {cibil.rightText || "Learn why"}
+            </button>
+          </div>
+        ) : null}
       </div>
-    </div>
+    </section>
   );
 }
