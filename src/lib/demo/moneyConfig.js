@@ -15,11 +15,16 @@ export const DEFAULT_BALANCE_STYLE = {
   cardSideGap: 16,
   cardExtraHeight: 0,
   balanceWeight: 400,
+  balanceSize: 36,
+  balanceDarkness: 3, // 1 = Very Light (#5F6368) ... 5 = Extra Dark (#0D0D0D)
+  bankNameSize: 15,
+  bankNameWeight: 500,
   historyGap: 28,
   showFooterLogo: true,
   footerLogoUrl: "",
   footerLogoSvg: "",
   footerLogoSize: 28,
+  footerLogoOffsetY: 0, // -60 (upar) se +120 (niche)
 };
 
 export const DEFAULT_MONEY_CONFIG = {
@@ -191,7 +196,6 @@ function stopCloudSync() {
 
 export async function saveMoneyConfigToCloud(nextConfig) {
   const normalized = normalizeMoneyConfig(nextConfig);
-  // Save locally right away so current device updates instantly
   saveMoneyConfig(normalized);
 
   if (!isCloudSyncConfigured()) {
