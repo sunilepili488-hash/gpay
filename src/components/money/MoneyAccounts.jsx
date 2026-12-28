@@ -58,8 +58,8 @@ function CibilGaugeIcon() {
 }
 
 export default function MoneyAccounts() {
- const { config, isReady } = useMoneyConfig();
-  const { config } = useMoneyConfig();
+  const navigate = useNavigate();
+  const { config, isReady } = useMoneyConfig();
   const { accounts, cibil } = config;
 
   if (!isReady) {
