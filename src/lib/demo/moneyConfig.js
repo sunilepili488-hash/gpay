@@ -21,6 +21,7 @@ export const DEFAULT_MONEY_CONFIG = {
     subtitle: "No score yet",
     rightText: "Learn why",
   },
+  pinUpiLogoUrl: "",
 };
 
 export function loadMoneyConfig() {
@@ -38,6 +39,7 @@ export function loadMoneyConfig() {
     return {
       accounts,
       cibil: { ...DEFAULT_MONEY_CONFIG.cibil, ...(parsed.cibil || {}) },
+      pinUpiLogoUrl: parsed.pinUpiLogoUrl || "",
     };
   } catch {
     return DEFAULT_MONEY_CONFIG;
@@ -55,9 +57,10 @@ export function saveMoneyConfig(nextConfig) {
 }
 
 export function findMoneyAccount(accountKey, accountsList) {
-  const list = Array.isArray(accountsList) && accountsList.length > 0
-    ? accountsList
-    : loadMoneyConfig().accounts;
+  const list =
+    Array.isArray(accountsList) && accountsList.length > 0
+      ? accountsList
+      : loadMoneyConfig().accounts;
 
   if (!list.length) return DEFAULT_MONEY_CONFIG.accounts[0];
   if (!accountKey) return list[0];
@@ -79,7 +82,6 @@ export function formatIndianBalance(rawValue) {
 export function sanitizeBalanceInput(raw) {
   const cleaned = String(raw || "").replace(/[^\d.]/g, "");
   const parts = cleaned.split(".");
-  // Max 7 digits before decimal + optional 2 digits after decimal
   const intPart = (parts[0] || "").slice(0, 7);
   if (parts.length > 1) {
     return `${intPart}.${parts.slice(1).join("").slice(0, 2)}`;
