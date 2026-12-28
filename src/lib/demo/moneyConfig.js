@@ -10,6 +10,7 @@ export const DEFAULT_MONEY_CONFIG = {
       bankName: "State Bank of India",
       last4: "1819",
       accountType: "Savings account",
+      balance: "23780.50",
       logoUrl: "",
       color: "#1B85C7",
     },
@@ -28,8 +29,14 @@ export function loadMoneyConfig() {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_MONEY_CONFIG;
     const parsed = JSON.parse(raw);
+    const accounts = Array.isArray(parsed.accounts)
+      ? parsed.accounts.map((acc) => ({
+          ...acc,
+          balance: acc.balance !== undefined ? String(acc.balance) : "23780.50",
+        }))
+      : DEFAULT_MONEY_CONFIG.accounts;
     return {
-      accounts: Array.isArray(parsed.accounts) ? parsed.accounts : DEFAULT_MONEY_CONFIG.accounts,
+      accounts,
       cibil: { ...DEFAULT_MONEY_CONFIG.cibil, ...(parsed.cibil || {}) },
     };
   } catch {
@@ -45,6 +52,39 @@ export function saveMoneyConfig(nextConfig) {
   } catch {
     // ignore storage quota errors
   }
+}
+
+export function findMoneyAccount(accountKey, accountsList) {
+  const list = Array.isArray(accountsList) && accountsList.length > 0
+    ? accountsList
+    : loadMoneyConfig().accounts;
+
+  if (!list.length) return DEFAULT_MONEY_CONFIG.accounts[0];
+  if (!accountKey) return list[0];
+
+  return (
+    list.find((a) => a.id === accountKey || a.last4 === accountKey) || list[0]
+  );
+}
+
+export function formatIndianBalance(rawValue) {
+  const num = Number(String(rawValue ?? "0").replace(/,/g, ""));
+  if (Number.isNaN(num)) return "₹0.00";
+  return `₹${num.toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+export function sanitizeBalanceInput(raw) {
+  const cleaned = String(raw || "").replace(/[^\d.]/g, "");
+  const parts = cleaned.split(".");
+  // Max 7 digits before decimal + optional 2 digits after decimal
+  const intPart = (parts[0] || "").slice(0, 7);
+  if (parts.length > 1) {
+    return `${intPart}.${parts.slice(1).join("").slice(0, 2)}`;
+  }
+  return intPart;
 }
 
 export function useMoneyConfig() {
