@@ -28,9 +28,7 @@ function CibilGaugeIcon() {
   return (
     <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#EEF2F6]">
       <svg viewBox="0 0 40 40" className="h-9 w-9" aria-hidden="true">
-        {/* Background ring */}
         <circle cx="20" cy="20" r="14" fill="none" stroke="#E0E3E7" strokeWidth="4" />
-        {/* Red arc */}
         <path
           d="M 8.5 23 A 12 12 0 0 1 13.5 10"
           fill="none"
@@ -38,7 +36,6 @@ function CibilGaugeIcon() {
           strokeWidth="4"
           strokeLinecap="round"
         />
-        {/* Orange/Yellow arc */}
         <path
           d="M 14.5 9.5 A 12 12 0 0 1 25.5 9.5"
           fill="none"
@@ -46,7 +43,6 @@ function CibilGaugeIcon() {
           strokeWidth="4"
           strokeLinecap="round"
         />
-        {/* Green arc */}
         <path
           d="M 26.5 10 A 12 12 0 0 1 31.5 23"
           fill="none"
@@ -54,7 +50,6 @@ function CibilGaugeIcon() {
           strokeWidth="4"
           strokeLinecap="round"
         />
-        {/* Center needle */}
         <path d="M 20 13 L 22.2 22.5 A 2.3 2.3 0 1 1 17.8 22.5 Z" fill="#444746" />
         <circle cx="20" cy="22" r="1.2" fill="#FFFFFF" />
       </svg>
@@ -73,7 +68,6 @@ export default function MoneyAccounts() {
         {accounts.map((acc) => (
           <div key={acc.id} className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-start gap-3.5">
-              {/* Circular Bank Logo with Grey Border */}
               <span className="mt-0.5 grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full border border-[#DADCE0] bg-white">
                 {acc.logoUrl ? (
                   <img
@@ -103,7 +97,9 @@ export default function MoneyAccounts() {
 
             <button
               type="button"
-              onClick={() => navigate({ to: "/balance/pin" })}
+              onClick={() =>
+                navigate({ to: "/balance/pin", search: { account: acc.id } })
+              }
               className="press shrink-0 pt-1 text-[14px] font-medium text-[#0B57D0]"
             >
               Check balance
@@ -111,7 +107,6 @@ export default function MoneyAccounts() {
           </div>
         ))}
 
-        {/* CIBIL Score Row */}
         {cibil?.enabled ? (
           <div className="flex items-center justify-between gap-3 pt-1">
             <div className="flex min-w-0 items-center gap-3.5">
