@@ -1,10 +1,24 @@
-import { useState } from "react";
-import { ChevronDown, ChevronUp, ImageUp, Landmark, Pencil, Plus, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Cloud,
+  CloudOff,
+  ImageUp,
+  Landmark,
+  Loader2,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Save,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import {
   DEFAULT_BALANCE_STYLE,
   formatIndianBalance,
+  normalizeMoneyConfig,
   sanitizeBalanceInput,
   useMoneyConfig,
 } from "@/lib/demo/moneyConfig";
@@ -28,17 +42,50 @@ const WEIGHT_OPTIONS = [
 ];
 
 export default function MoneyAccountsSection() {
-  const { config, updateConfig } = useMoneyConfig();
+  const {
+    config,
+    saveConfig,
+    syncStatus,
+    lastSyncedAt,
+    syncError,
+    isCloudReady,
+    refreshFromCloud,
+  } = useMoneyConfig();
+
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY_ACCOUNT);
 
-  const bStyle = { ...DEFAULT_BALANCE_STYLE, ...(config.balanceStyle || {}) };
-  const [footerSvgInput, setFooterSvgInput] = useState(() => bStyle.footerLogoSvg || "");
+  // Local draft until user clicks "Save & Sync to All Devices"
+  const [draft, setDraft] = useState(() => normalizeMoneyConfig(config));
+  const [isDirty, setIsDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [footerSvgInput, setFooterSvgInput] = useState(
+    () => config?.balanceStyle?.footerLogoSvg || ""
+  );
+
+  // Pull remote updates into draft whenever user doesn't have unsaved changes
+  useEffect(() => {
+    if (!isDirty) {
+      const next = normalizeMoneyConfig(config);
+      setDraft(next);
+      setFooterSvgInput(next.balanceStyle?.footerLogoSvg || "");
+    }
+  }, [config, isDirty]);
+
+  const bStyle = { ...DEFAULT_BALANCE_STYLE, ...(draft.balanceStyle || {}) };
+
+  const patchDraft = (updater) => {
+    setDraft((prev) => {
+      const base = normalizeMoneyConfig(prev);
+      return typeof updater === "function" ? updater(base) : { ...base, ...updater };
+    });
+    setIsDirty(true);
+  };
 
   const updateBalanceStyle = (patch) => {
-    updateConfig((prev) => ({
+    patchDraft((prev) => ({
       ...prev,
       balanceStyle: {
         ...DEFAULT_BALANCE_STYLE,
@@ -99,8 +146,8 @@ export default function MoneyAccountsSection() {
       } else {
         dataUrl = await fileToPngDataUrl(file, 260);
       }
-      updateConfig((prev) => ({ ...prev, pinUpiLogoUrl: dataUrl }));
-      toast.success("PIN screen UPI logo saved");
+      patchDraft((prev) => ({ ...prev, pinUpiLogoUrl: dataUrl }));
+      toast.success("UPI logo staged — click Save to update all devices");
     } catch {
       demoToast("Could not upload UPI logo");
     }
@@ -121,7 +168,7 @@ export default function MoneyAccountsSection() {
         updateBalanceStyle({ footerLogoUrl: dataUrl, footerLogoSvg: "" });
         setFooterSvgInput("");
       }
-      toast.success("Balance page UPI logo saved");
+      toast.success("Logo staged — click Save to update all devices");
     } catch (error) {
       demoToast(error.message || "Could not upload UPI logo");
     }
@@ -131,7 +178,7 @@ export default function MoneyAccountsSection() {
     try {
       const dataUrl = svgCodeToDataUrl(footerSvgInput);
       updateBalanceStyle({ footerLogoUrl: dataUrl, footerLogoSvg: footerSvgInput.trim() });
-      toast.success("Balance page UPI SVG applied");
+      toast.success("SVG applied — click Save to update all devices");
     } catch (error) {
       demoToast(error.message || "Invalid SVG code");
     }
@@ -140,10 +187,9 @@ export default function MoneyAccountsSection() {
   const clearBalanceFooterLogo = () => {
     updateBalanceStyle({ footerLogoUrl: "", footerLogoSvg: "" });
     setFooterSvgInput("");
-    toast.success("Custom UPI logo removed");
   };
 
-  const saveAccount = () => {
+  const applyBankToDraft = () => {
     const bankName = form.bankName.trim();
     if (!bankName) {
       demoToast("Enter bank name");
@@ -159,7 +205,7 @@ export default function MoneyAccountsSection() {
       color: form.color || "#1B85C7",
     };
 
-    updateConfig((prev) => ({
+    patchDraft((prev) => ({
       ...prev,
       accounts: editingId
         ? prev.accounts.map((a) => (a.id === editingId ? clean : a))
@@ -169,23 +215,62 @@ export default function MoneyAccountsSection() {
     setShowForm(false);
     setEditingId(null);
     setForm(EMPTY_ACCOUNT);
-    toast.success(editingId ? "Bank account updated" : "Bank account added");
   };
 
   const deleteAccount = (id) => {
-    updateConfig((prev) => ({
+    patchDraft((prev) => ({
       ...prev,
       accounts: prev.accounts.filter((a) => a.id !== id),
     }));
-    toast.success("Bank account removed");
   };
 
   const updateCibil = (patch) => {
-    updateConfig((prev) => ({
+    patchDraft((prev) => ({
       ...prev,
       cibil: { ...prev.cibil, ...patch },
     }));
   };
+
+  const handleSaveAll = async () => {
+    if (showForm) {
+      demoToast("Pehle 'Apply bank' par click karke bank form close karein");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const result = await saveConfig(draft);
+      if (result.ok) {
+        setIsDirty(false);
+        if (result.synced) {
+          toast.success("Saved! Sabhi devices par update ho gaya");
+        } else {
+          toast.success("Saved on this device (Supabase connect karne par sab devices par dikhega)");
+        }
+      } else {
+        demoToast(result.error || "Cloud sync failed");
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDiscard = () => {
+    const clean = normalizeMoneyConfig(config);
+    setDraft(clean);
+    setFooterSvgInput(clean.balanceStyle?.footerLogoSvg || "");
+    setShowForm(false);
+    setEditingId(null);
+    setIsDirty(false);
+  };
+
+  const formattedSyncTime = lastSyncedAt
+    ? new Date(lastSyncedAt).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      })
+    : "";
 
   return (
     <section className="mt-6 px-4">
@@ -199,9 +284,18 @@ export default function MoneyAccountsSection() {
             <Landmark size={20} />
           </span>
           <div>
-            <p className="text-[15px] font-medium text-[#1F1F1F]">Money page: Banks &amp; CIBIL</p>
+            <div className="flex items-center gap-2">
+              <p className="text-[15px] font-medium text-[#1F1F1F]">
+                Money page: Banks &amp; CIBIL
+              </p>
+              {isDirty ? (
+                <span className="rounded-full bg-[#FEF7E0] px-2 py-0.5 text-[10px] font-medium text-[#B06000]">
+                  Unsaved
+                </span>
+              ) : null}
+            </div>
             <p className="text-[12px] text-[#5F6368]">
-              Banks ({config.accounts.length}), balances, balance page style &amp; CIBIL
+              Banks ({draft.accounts.length}), balances, style &amp; CIBIL
             </p>
           </div>
         </div>
@@ -214,6 +308,53 @@ export default function MoneyAccountsSection() {
 
       {open ? (
         <div className="mt-3 space-y-4 rounded-[16px] border border-[#E0E3E7] bg-white p-4">
+          {/* Cloud Sync Status Bar */}
+          <div className="flex items-center justify-between gap-2 rounded-[12px] border border-[#E0E3E7] bg-[#FAFBFD] px-3 py-2">
+            <div className="flex min-w-0 items-center gap-2">
+              {isCloudReady ? (
+                <Cloud
+                  size={15}
+                  className={
+                    syncStatus === "error" ? "shrink-0 text-[#C5221F]" : "shrink-0 text-[#137333]"
+                  }
+                />
+              ) : (
+                <CloudOff size={15} className="shrink-0 text-[#B06000]" />
+              )}
+              <div className="min-w-0">
+                <p className="truncate text-[11px] font-medium text-[#1F1F1F]">
+                  {!isCloudReady
+                    ? "Local Only (Add Supabase env vars)"
+                    : syncStatus === "saving"
+                      ? "Syncing to all devices…"
+                      : syncStatus === "error"
+                        ? "Sync error"
+                        : "Live Sync ON (All Devices)"}
+                </p>
+                {formattedSyncTime && isCloudReady ? (
+                  <p className="text-[10px] text-[#5F6368]">Last synced: {formattedSyncTime}</p>
+                ) : null}
+              </div>
+            </div>
+
+            {isCloudReady ? (
+              <button
+                type="button"
+                onClick={() => refreshFromCloud()}
+                aria-label="Refresh from cloud"
+                className="press grid h-7 w-7 shrink-0 place-items-center rounded-full border border-[#DADCE0] bg-white text-[#0B57D0]"
+              >
+                <RefreshCw size={13} />
+              </button>
+            ) : null}
+          </div>
+
+          {syncError && syncStatus === "error" ? (
+            <p className="rounded-[10px] bg-[#FCE8E6] px-3 py-2 text-[11px] text-[#C5221F]">
+              {syncError}
+            </p>
+          ) : null}
+
           {/* Bank Accounts List */}
           <div>
             <div className="flex items-center justify-between">
@@ -227,11 +368,11 @@ export default function MoneyAccountsSection() {
               </button>
             </div>
 
-            {config.accounts.length === 0 ? (
+            {draft.accounts.length === 0 ? (
               <p className="mt-2 text-[12px] text-[#5F6368]">No bank accounts added yet.</p>
             ) : (
               <div className="mt-2 space-y-2">
-                {config.accounts.map((acc) => (
+                {draft.accounts.map((acc) => (
                   <div
                     key={acc.id}
                     className="flex items-center justify-between gap-2 rounded-[12px] border border-[#E0E3E7] px-3 py-2"
@@ -376,10 +517,10 @@ export default function MoneyAccountsSection() {
                   </button>
                   <button
                     type="button"
-                    onClick={saveAccount}
-                    className="press h-9 flex-[2] rounded-[10px] bg-[#0B57D0] text-[13px] font-medium text-white"
+                    onClick={applyBankToDraft}
+                    className="press h-9 flex-[2] rounded-[10px] bg-[#E8F0FE] text-[13px] font-medium text-[#0B57D0]"
                   >
-                    Save bank
+                    Apply bank
                   </button>
                 </div>
               </div>
@@ -390,7 +531,6 @@ export default function MoneyAccountsSection() {
           <div className="space-y-3 border-t border-[#E5E7EB] pt-3">
             <p className="text-[13px] font-medium text-[#1F1F1F]">Bank Balance Page Style</p>
 
-            {/* Balance Text Weight */}
             <div>
               <span className="text-[11px] text-[#5F6368]">Balance Text Weight</span>
               <div className="mt-1 flex gap-2">
@@ -520,9 +660,9 @@ export default function MoneyAccountsSection() {
                   Upload custom UPI logo image/SVG for the Check Balance PIN screen.
                 </p>
               </div>
-              {config.pinUpiLogoUrl ? (
+              {draft.pinUpiLogoUrl ? (
                 <img
-                  src={config.pinUpiLogoUrl}
+                  src={draft.pinUpiLogoUrl}
                   alt="UPI Logo"
                   className="h-8 w-16 rounded border border-[#E0E3E7] object-contain p-0.5"
                 />
@@ -532,7 +672,7 @@ export default function MoneyAccountsSection() {
             <div className="mt-2 flex items-center gap-2">
               <label className="press flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[#C4C7C5] bg-white px-2 text-[12px] font-medium text-[#0B57D0]">
                 <ImageUp size={14} />
-                {config.pinUpiLogoUrl ? "Change UPI Logo" : "Upload UPI Logo"}
+                {draft.pinUpiLogoUrl ? "Change UPI Logo" : "Upload UPI Logo"}
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
@@ -540,10 +680,10 @@ export default function MoneyAccountsSection() {
                   className="hidden"
                 />
               </label>
-              {config.pinUpiLogoUrl ? (
+              {draft.pinUpiLogoUrl ? (
                 <button
                   type="button"
-                  onClick={() => updateConfig((prev) => ({ ...prev, pinUpiLogoUrl: "" }))}
+                  onClick={() => patchDraft((prev) => ({ ...prev, pinUpiLogoUrl: "" }))}
                   className="press h-9 rounded-[10px] border border-[#C4C7C5] px-2.5 text-[12px] text-[#B3261E]"
                 >
                   Remove
@@ -557,19 +697,19 @@ export default function MoneyAccountsSection() {
             <div className="flex items-center justify-between">
               <p className="text-[13px] font-medium text-[#1F1F1F]">Show CIBIL score</p>
               <Switch
-                checked={Boolean(config.cibil?.enabled)}
+                checked={Boolean(draft.cibil?.enabled)}
                 onCheckedChange={(checked) => updateCibil({ enabled: checked })}
                 aria-label="Show CIBIL score"
               />
             </div>
 
-            {config.cibil?.enabled ? (
+            {draft.cibil?.enabled ? (
               <div className="mt-2.5 grid grid-cols-2 gap-2">
                 <label className="col-span-2 block">
                   <span className="text-[11px] text-[#5F6368]">Title</span>
                   <input
                     type="text"
-                    value={config.cibil.title || ""}
+                    value={draft.cibil.title || ""}
                     onChange={(e) => updateCibil({ title: e.target.value })}
                     placeholder="CIBIL score"
                     className="mt-0.5 h-9 w-full rounded-[10px] border border-[#C4C7C5] px-2.5 text-[13px] outline-none focus:border-[#0B57D0]"
@@ -579,7 +719,7 @@ export default function MoneyAccountsSection() {
                   <span className="text-[11px] text-[#5F6368]">Subtitle</span>
                   <input
                     type="text"
-                    value={config.cibil.subtitle || ""}
+                    value={draft.cibil.subtitle || ""}
                     onChange={(e) => updateCibil({ subtitle: e.target.value })}
                     placeholder="No score yet"
                     className="mt-0.5 h-9 w-full rounded-[10px] border border-[#C4C7C5] px-2.5 text-[13px] outline-none focus:border-[#0B57D0]"
@@ -589,7 +729,7 @@ export default function MoneyAccountsSection() {
                   <span className="text-[11px] text-[#5F6368]">Right text</span>
                   <input
                     type="text"
-                    value={config.cibil.rightText || ""}
+                    value={draft.cibil.rightText || ""}
                     onChange={(e) => updateCibil({ rightText: e.target.value })}
                     placeholder="Learn why"
                     className="mt-0.5 h-9 w-full rounded-[10px] border border-[#C4C7C5] px-2.5 text-[13px] outline-none focus:border-[#0B57D0]"
@@ -597,6 +737,38 @@ export default function MoneyAccountsSection() {
                 </label>
               </div>
             ) : null}
+          </div>
+
+          {/* Save & Sync Action Bar */}
+          <div className="flex gap-2 border-t border-[#E5E7EB] pt-3">
+            {isDirty ? (
+              <button
+                type="button"
+                onClick={handleDiscard}
+                disabled={saving}
+                className="press h-11 flex-1 rounded-[12px] border border-[#C4C7C5] bg-white text-[13px] font-medium text-[#1F1F1F] disabled:opacity-50"
+              >
+                Discard
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={handleSaveAll}
+              disabled={saving}
+              className="press flex h-11 flex-[2] items-center justify-center gap-2 rounded-[12px] bg-[#0B57D0] px-4 text-[14px] font-medium text-white disabled:opacity-60"
+            >
+              {saving ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" />
+                  Saving…
+                </>
+              ) : (
+                <>
+                  <Save size={16} />
+                  {isCloudReady ? "Save & Sync to All Devices" : "Save Changes"}
+                </>
+              )}
+            </button>
           </div>
         </div>
       ) : null}
